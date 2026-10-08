@@ -1,0 +1,4 @@
+perf(rdg): alias transient textures
+
+Tested: perf@vulkan bistro
+Commit-Schema: 1

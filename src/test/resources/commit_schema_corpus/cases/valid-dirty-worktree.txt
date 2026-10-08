@@ -1,0 +1,4 @@
+fix(common): grow vectors geometrically
+
+Commit-Schema: 1
+Tested: unit target=NihilTestCommon result=failed cases=40 cached=0 profile=test-release worktree=dirty

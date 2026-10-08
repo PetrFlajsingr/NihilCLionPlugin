@@ -1,0 +1,5 @@
+feat(rdg): require a ResourceTag on pass params
+
+Tested: build-only
+BREAKING-CHANGE: RDG pass params now require a ResourceTag
+Commit-Schema: 1

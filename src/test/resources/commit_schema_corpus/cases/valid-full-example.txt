@@ -1,0 +1,14 @@
+feat(rdg): integrate RHI capture triggers into graph execution
+
+Captures could only be started from the RHI device, so there was no
+way to bracket graph execution specifically. RDG now wraps execute()
+in Begin/EndCapture when a capture is requested for the frame. Scope
+is whole-graph until ResourceTags land.
+
+Tested: capture@d3d12,vulkan RenderDoc, bunny scene
+Follow-up: rdg-pass-capture-scope (per-pass capture scope)
+Commit-Schema: 1
+Assert-IDs-Unique: checked=7
+Tested: unit@d3d12 target=NihilTestRDG_d3d12 result=passed cases=92 cached=0 profile=test-release
+Tested: unit@vulkan target=NihilTestRDG_vulkan result=passed cases=92 cached=0 profile=test-release
+Checks-Tree: tree=9c1e4b7a

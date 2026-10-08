@@ -133,12 +133,15 @@ class DuplicateAssertIdCheckinHandler(private val panel: CheckinProjectPanel) : 
         private val OWNED_KEYS = setOf(UNIQUE, DUPLICATE)
         private const val MAX_TRAILER_IDS = 5
 
-        /** [checked] is how many IDs the committed files use; [duplicates] the ones that some other assert uses too. */
+        /**
+         * [checked] is how many IDs the committed files use; [duplicates] the ones that some other assert uses too.
+         * Values are `key=value` pairs, as the commit schema wants every check line.
+         */
         fun trailers(checked: Int, duplicates: Collection<Long>): List<String> {
-            if (duplicates.isEmpty()) return listOf("$UNIQUE: $checked checked")
+            if (duplicates.isEmpty()) return listOf("$UNIQUE: checked=$checked")
             val sorted = duplicates.sorted()
-            val more = if (sorted.size > MAX_TRAILER_IDS) " and ${sorted.size - MAX_TRAILER_IDS} more" else ""
-            return listOf("$DUPLICATE: ${sorted.take(MAX_TRAILER_IDS).joinToString { AssertSite.formatId(it) }}$more")
+            val more = if (sorted.size > MAX_TRAILER_IDS) " more=${sorted.size - MAX_TRAILER_IDS}" else ""
+            return listOf("$DUPLICATE: ids=${sorted.take(MAX_TRAILER_IDS).joinToString(",") { AssertSite.formatId(it) }}$more")
         }
     }
 }

@@ -1,0 +1,5 @@
+fix(rdg): release transient buffers
+The graph kept them.
+
+Tested: build-only
+Commit-Schema: 1

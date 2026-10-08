@@ -1,0 +1,4 @@
+docs(tools): explain the commit-msg hook
+
+Tested: none docs only
+Commit-Schema: 1

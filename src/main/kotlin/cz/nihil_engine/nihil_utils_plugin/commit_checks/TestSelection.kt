@@ -9,10 +9,7 @@ data class LibraryTests(
     val library: String,
     val targets: List<String>,
     val inputs: List<File>,
-) {
-    /** How the commit message names the library, e.g. NihilCommon. */
-    val displayName: String get() = "Nihil$library"
-}
+)
 
 /**
  * Which test targets a commit needs, from the engine tree's layout:

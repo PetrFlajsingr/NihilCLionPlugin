@@ -26,6 +26,9 @@ import java.io.File
  * [commit_tests.targets]   # overrides the NihilTest<Name> convention per library
  * RDG = ["NihilTestRDG_vulkan"]
  *
+ * [commit_schema]
+ * path = "tools/commit-schema/schema.toml"   # from the project root
+ *
  * [cvars]
  * port = 8344                # the app's console control server
  * poll_interval_ms = 2000
@@ -79,6 +82,8 @@ object NihilProjectConfigParser {
             }
         }.toMap()
 
+        val schemaPath = (tables["commit_schema"].orEmpty()["path"] as? String)?.takeIf { it.isNotBlank() } ?: CommitSchemaConfig().path
+
         val cvarDefaults = CVarsConfig()
         val cv = tables["cvars"].orEmpty()
         fun intIn(key: String, range: IntRange, default: Int): Int {
@@ -100,6 +105,7 @@ object NihilProjectConfigParser {
             features = features,
             buildTargets = BuildTargetsConfig(cmakeVariable, targets, defaultTarget, profileName),
             commitTests = CommitTestsConfig(testProfile, testTargets),
+            commitSchema = CommitSchemaConfig(schemaPath),
             cvars = cvars,
             problems = problems,
         )

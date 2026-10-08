@@ -5,11 +5,118 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="8f45fdcf-13c1-48b3-8f01-2f4969d43860" name="Changes" comment="Fix for locating tools based on NIHIL_ENGINE_DIR">
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/ChangeRules.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/CommitMessage.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/CommitSchema.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/CommitSchemaCheckinHandler.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/CommitSchemaInspection.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/CommitSchemaService.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/MessageRules.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/PathGlob.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/util/TomlTree.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/args/ArgOptionalTomlTest.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/ChangeRulesTest.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/CommitSchemaTest.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_schema/MessageRulesCorpusTest.kt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/README.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/also-form.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/also-form.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/also-unknown-type.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/also-unknown-type.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/body-separator.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/body-separator.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/closes-form.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/closes-form.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/duplicate-schema.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/duplicate-schema.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/follow-up-form.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/follow-up-form.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/machine-form-legacy-assert.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/machine-form-legacy-assert.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/missing-schema.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/missing-schema.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/no-trailers.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/no-trailers.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/schema-version.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/schema-version.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/scope-form.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/scope-form.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-case.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-case.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-form.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-form.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-length.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-length.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-period.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-period.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-without-scope.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/subject-without-scope.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/tested-form.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/tested-form.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/tested-reason.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/tested-reason.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/tested-trailer.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/tested-trailer.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/trailer-order.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/trailer-order.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/trailers-not-last.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/trailers-not-last.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unit-free-text-tail.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unit-free-text-tail.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unit-result.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unit-result.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-backend.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-backend.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-kind.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-kind.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-scope.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-scope.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-type.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/unknown-type.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-alias-scope.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-alias-scope.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-breaking-change.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-breaking-change.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-dirty-worktree.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-dirty-worktree.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-duplicate-asserts.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-duplicate-asserts.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-fixup-subject.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-fixup-subject.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-full-example.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-full-example.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-hand-written-unit.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-hand-written-unit.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-merge-subject.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-merge-subject.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-minimal.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-minimal.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-none-with-reason.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-none-with-reason.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-path-scope.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-path-scope.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-perf-with-trailer.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-perf-with-trailer.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-several-scopes-and-also.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-several-scopes-and-also.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-unit-without-build-tree.expected" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/cases/valid-unit-without-build-tree.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/test/resources/commit_schema_corpus/schema.toml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/activities/MainActivity.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/activities/MainActivity.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build.gradle.kts" beforeDir="false" afterPath="$PROJECT_DIR$/build.gradle.kts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/CommitTrailers.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/CommitTrailers.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/DuplicateAssertIdCheckinHandler.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/DuplicateAssertIdCheckinHandler.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/NihilTestsCheckinHandler.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/NihilTestsCheckinHandler.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/NinjaTestTargets.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/NinjaTestTargets.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/TestSelection.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/TestSelection.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfig.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfig.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfigParser.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfigParser.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfigWriter.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfigWriter.kt" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/settings/NihilProjectSettingsConfigurable.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/kotlin/cz/nihil_engine/nihil_utils_plugin/settings/NihilProjectSettingsConfigurable.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/META-INF/plugin.xml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/META-INF/plugin.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/CommitCheckParsingTest.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/CommitCheckParsingTest.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/TestSelectionTest.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/commit_checks/TestSelectionTest.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfigWriterTest.kt" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/kotlin/cz/nihil_engine/nihil_utils_plugin/project/NihilProjectConfigWriterTest.kt" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -201,7 +308,7 @@
       <recent name="cz.nihil_engine.nihil_utils_plugin.args" />
     </key>
   </component>
-  <component name="RunManager" selected="Gradle.pf_assert_integration [assemble]">
+  <component name="RunManager" selected="Gradle.Run IDE with Plugin">
     <configuration name="pf_assert_integration [assemble]" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />

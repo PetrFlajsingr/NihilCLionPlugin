@@ -18,6 +18,8 @@ enum class NihilFeature(val key: String) {
     COMMIT_TESTS("commit_tests"),
     /** Commit check: block assert IDs that the commit duplicates. */
     COMMIT_ASSERT_IDS("commit_assert_ids"),
+    /** Commit message format: live warnings while typing, and a commit check against the schema file. */
+    COMMIT_SCHEMA("commit_schema"),
     /** Inlays at NIHIL_IS_ENABLED(X) with X's value in every build type, and a flag matrix tool window. */
     FEATURE_FLAGS("feature_flags"),
     /** Console variable index and navigation, plus live values from a running app's console control server. */
@@ -43,6 +45,11 @@ data class CommitTestsConfig(
     val targets: Map<String, List<String>> = emptyMap(),
 )
 
+data class CommitSchemaConfig(
+    /** The schema file, relative to the project root. */
+    val path: String = "tools/commit-schema/schema.toml",
+)
+
 data class CVarsConfig(
     /** TCP port of the app's console control server (`AppConfig::consoleControlPort`). */
     val port: Int = 8344,
@@ -56,6 +63,7 @@ data class NihilProjectConfig(
     val features: Set<NihilFeature>,
     val buildTargets: BuildTargetsConfig,
     val commitTests: CommitTestsConfig = CommitTestsConfig(),
+    val commitSchema: CommitSchemaConfig = CommitSchemaConfig(),
     val cvars: CVarsConfig = CVarsConfig(),
     /** Problems found while reading the file, shown to the user where the feature is used. */
     val problems: List<String> = emptyList(),

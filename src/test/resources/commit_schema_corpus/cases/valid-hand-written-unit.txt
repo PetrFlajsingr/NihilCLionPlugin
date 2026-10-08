@@ -1,0 +1,4 @@
+fix(common): grow vectors geometrically
+
+Tested: unit ran NihilTestCommon by hand
+Commit-Schema: 1

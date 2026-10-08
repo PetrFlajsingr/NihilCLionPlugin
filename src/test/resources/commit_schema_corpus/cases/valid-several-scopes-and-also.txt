@@ -1,0 +1,6 @@
+fix(rdg,rhi): keep barriers on queue transfers
+
+Also: perf(rhi.vulkan): batch pipeline barriers
+Tested: manual@vulkan,d3d12 bunny scene, both queues
+Co-Authored-By: Someone <someone@example.com>
+Commit-Schema: 1

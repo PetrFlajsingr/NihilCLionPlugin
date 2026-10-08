@@ -1,0 +1,42 @@
+# The schema every corpus case is checked against: the engine's vocabulary, with its library scopes listed
+# instead of read from CMake so the corpus needs no source tree.
+version = 1
+
+[types]
+feat     = { title = "Features" }
+fix      = { title = "Fixes" }
+perf     = { title = "Performance" }
+infra    = { title = "Infrastructure" }
+refactor = { title = "Refactoring" }
+build    = { title = "Build", changelog = false }
+docs     = { title = "Docs",  changelog = false }
+
+[scopes]
+libraries = ["common", "rdg", "rhi", "rhi.vulkan", "rhi.d3d12", "matsys", "rendercore", "lua"]
+aliases   = { lua = ["nihillua"] }
+
+[scopes.paths]
+tests  = { paths = ["src/tests/*", "src/tests/TestUtils/**"] }
+tools  = { paths = ["tools/**"] }
+cmake  = { paths = ["cmake/**", "/CMakeLists.txt", "CMakePresets.json", "vcpkg.json"] }
+
+[backends]
+d3d12  = { libraries = ["RHI.D3D12", "RHI.Aftermath.D3D12"], test_suffix = "_d3d12" }
+vulkan = { libraries = ["RHI.Vulkan"], test_suffix = "_vulkan" }
+
+[shared_gpu]
+libraries = ["RHI", "RDG", "MatSys", "RenderCore"]
+paths     = ["*.slang"]
+
+[tested]
+required_for = ["*.cpp", "*.ixx", "*.hpp", "*.slang", "CMakeLists.txt"]
+
+[tested.kinds]
+unit            = {}
+manual          = { backend_coverage = true }
+smoke           = { backend_coverage = true }
+capture         = { backend_coverage = true }
+perf            = { requires_trailer = "Perf" }
+shader-validate = {}
+build-only      = {}
+none            = { requires_reason = true }

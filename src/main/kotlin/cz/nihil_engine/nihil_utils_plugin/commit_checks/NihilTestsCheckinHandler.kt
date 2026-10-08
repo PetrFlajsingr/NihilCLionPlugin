@@ -21,6 +21,8 @@ import com.intellij.openapi.vcs.checkin.CommitProblem
 import com.intellij.openapi.vcs.checkin.CommitProblemWithDetails
 import com.intellij.openapi.vcs.ui.RefreshableOnComponent
 import com.intellij.ui.components.JBCheckBox
+import cz.nihil_engine.nihil_utils_plugin.commit_schema.CommitMessage
+import cz.nihil_engine.nihil_utils_plugin.commit_schema.CommitSchemaService
 import cz.nihil_engine.nihil_utils_plugin.project.NihilFeature
 import cz.nihil_engine.nihil_utils_plugin.project.NihilProjectConfigService
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +37,7 @@ class NihilTestsCheckinHandlerFactory : CheckinHandlerFactory() {
 
 /**
  * Builds and runs the test executables of every library the commit touches, with the `[commit_tests]` profile,
- * and records the outcome as trailers in the commit message. Skipping is a checkbox that applies to one commit:
+ * and records the outcome in the commit message as one `Tested: unit` line per executable. Skipping is a checkbox that applies to one commit:
  * it clears after every successful commit and isn't saved anywhere.
  */
 class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : CheckinHandler(), CommitCheck {
@@ -81,7 +83,8 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
         val (tree, treeProblem) = withContext(Dispatchers.Default) { TestTree.resolve(project, config.profile) }
         if (tree == null) {
             if (skip) {
-                setTrailers(touched.libraries.map { "$SKIPPED: Nihil$it" })
+                // Without the build tree the executables are unknown, so each line names its library instead
+                setTrailers(touched.libraries.map { unitLine(UnitResult(null, "skipped", library = it), null) })
                 return null
             }
             return TextProblem("Nihil tests: $treeProblem")
@@ -93,17 +96,20 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
             setTrailers(emptyList())
             return null
         }
+        val suffixes = backendSuffixes()
         if (skip) {
-            setTrailers(selection.map { "$SKIPPED: ${it.displayName}" })
+            setTrailers(TestSelection.inputsByTarget(selection).keys.map { unitLine(UnitResult(it, "skipped"), backendOf(it, suffixes)) })
             return null
         }
 
+        val dirty = librariesWithUncommittedChanges(selection, changed)
+        val dirtyTargets = selection.filter { it.library in dirty }.flatMap { it.targets }.toSet()
         val outcome = withContext(Dispatchers.IO) {
-            coroutineToIndicator { indicator -> runTests(tree, selection, executables, indicator) }
+            coroutineToIndicator { indicator -> runTests(tree, selection, executables, dirtyTargets, indicator) }
         }
+        setTrailers(outcome.results.map { unitLine(it, it.target?.let { target -> backendOf(target, suffixes) }) })
         return when (outcome) {
             is Outcome.BuildFailed -> {
-                setTrailers(selection.map { "$FAILED: ${it.displayName} (build failed)" })
                 OutputProblem(
                     project,
                     "Nihil tests: building ${outcome.targets.joinToString()} failed",
@@ -112,10 +118,7 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
                 )
             }
             is Outcome.Ran -> {
-                val withUncommitted = librariesWithUncommittedChanges(selection, changed)
-                setTrailers(outcome.libraries.map { it.trailer(tree.profile, it.library.library in withUncommitted) })
-                // A target shared by two libraries is one run in both outcomes
-                val failed = outcome.libraries.flatMap { lib -> lib.runs.filter { it.status != TestStatus.PASSED } }.distinct()
+                val failed = outcome.runs.filter { it.status != TestStatus.PASSED }
                 if (failed.isEmpty()) {
                     null
                 } else {
@@ -130,33 +133,39 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
         }
     }
 
+    /** [results] has a line for every selected executable, in selection order; a target two libraries share is one. */
     private sealed interface Outcome {
-        class BuildFailed(val targets: List<String>, val output: String) : Outcome
-        class Ran(val libraries: List<LibraryOutcome>) : Outcome
+        val results: List<UnitResult>
+
+        class BuildFailed(val targets: List<String>, val output: String, override val results: List<UnitResult>) : Outcome
+        class Ran(val runs: List<TargetRun>, override val results: List<UnitResult>) : Outcome
     }
 
-    private class LibraryOutcome(val library: LibraryTests, val runs: List<TargetRun>, val cachedCases: Int) {
-        val passed get() = runs.all { it.status == TestStatus.PASSED }
-        val cases get() = cachedCases + runs.sumOf { it.summary?.cases ?: 0 }
-
-        fun trailer(profile: String, uncommitted: Boolean): String {
-            val note = if (uncommitted) ", with uncommitted changes" else ""
-            return if (passed) "$PASSED: ${library.displayName} ($cases cases, $profile$note)"
-            else "$FAILED: ${library.displayName} (${runs.filter { it.status != TestStatus.PASSED }.joinToString { it.describe() }}$note)"
-        }
-    }
-
-    private fun runTests(tree: TestTree, selection: List<LibraryTests>, executables: Map<String, File>, indicator: ProgressIndicator): Outcome {
+    private fun runTests(
+        tree: TestTree,
+        selection: List<LibraryTests>,
+        executables: Map<String, File>,
+        dirtyTargets: Set<String>,
+        indicator: ProgressIndicator,
+    ): Outcome {
         val cache = TestPassCache.getInstance(project)
         indicator.text = "Checking Nihil test inputs"
         val hashes = TestSelection.inputsByTarget(selection).mapValues { (target, inputs) -> InputHash.of(inputs, "${tree.profile}|$target") }
         val cached = hashes.mapNotNull { (target, hash) -> cache.get(target, hash)?.let { target to it } }.toMap()
         val toRun = hashes.keys.filter { it !in cached }
 
+        // The build tree's directory is the CMake preset name (build/test-release), which the CLion profile name isn't
+        val profile = tree.buildDir.name
+        fun result(target: String, result: String, cases: Int? = null, cached: Int? = null) =
+            UnitResult(target, result, cases, cached, profile, target in dirtyTargets)
+        fun cachedResult(target: String) = cached[target]?.let { result(target, "passed", it.cases, it.cases) }
+
         val runner = TestRunner(tree, indicator)
         if (toRun.isNotEmpty()) {
             val (exitCode, output) = runner.build(toRun)
-            if (exitCode != 0) return Outcome.BuildFailed(toRun, output)
+            if (exitCode != 0) {
+                return Outcome.BuildFailed(toRun, output, hashes.keys.map { cachedResult(it) ?: result(it, "build-failed") })
+            }
         }
         // Targets named in [commit_tests.targets] that the tree doesn't know have no executable to run
         val runs = toRun.associateWith { target ->
@@ -165,8 +174,10 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
                 if (run.status == TestStatus.PASSED) cache.record(target, TestPassCache.Pass(hashes.getValue(target), run.summary?.cases ?: 0))
             }
         }
-        return Outcome.Ran(selection.map { lib ->
-            LibraryOutcome(lib, lib.targets.mapNotNull { runs[it] }, lib.targets.sumOf { cached[it]?.cases ?: 0 })
+        return Outcome.Ran(runs.values.toList(), hashes.keys.map { target ->
+            cachedResult(target) ?: runs.getValue(target).let { run ->
+                result(target, run.status.name.lowercase(), run.summary?.cases, 0)
+            }
         })
     }
 
@@ -180,7 +191,14 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
         return selection.filter { lib -> local.any { file -> lib.inputs.any { file.startsWith(it) } } }.map { it.library }.toSet()
     }
 
-    private suspend fun setTrailers(lines: List<String>) = panel.setTrailers(OWNED_KEYS, lines)
+    private suspend fun setTrailers(lines: List<String>) = panel.setTrailers(OWNER, lines)
+
+    /** Backend -> test executable suffix from the commit schema, or null when the project doesn't use one. */
+    private fun backendSuffixes(): Map<String, String>? {
+        if (!NihilProjectConfigService.isEnabled(project, NihilFeature.COMMIT_SCHEMA)) return null
+        val schema = CommitSchemaService.getInstance(project).current().schema ?: return null
+        return schema.backends.mapNotNull { (name, backend) -> backend.testSuffix?.let { name to it } }.toMap()
+    }
 
     private class TextProblem(override val text: String) : CommitProblem
 
@@ -195,11 +213,46 @@ class NihilTestsCheckinHandler(private val panel: CheckinProjectPanel) : Checkin
         override fun showDetails(project: Project) = showOutput(this.project, title, output)
     }
 
+    /** One executable's line: [result] is passed, failed, crashed, build-failed or skipped. */
+    data class UnitResult(
+        val target: String?,
+        val result: String,
+        val cases: Int? = null,
+        val cached: Int? = null,
+        val profile: String? = null,
+        /** The tests ran on files that differ from what the commit holds. */
+        val dirty: Boolean = false,
+        /** Named instead of [target] when the build tree, and so the executable, is unknown. */
+        val library: String? = null,
+    )
+
     companion object {
-        const val PASSED = "Tests-Passed"
-        const val FAILED = "Tests-Failed"
-        const val SKIPPED = "Tests-Skipped"
-        private val OWNED_KEYS = setOf(PASSED, FAILED, SKIPPED)
+        /** The trailers this check wrote before the commit schema; a rerun still removes them. */
+        private val LEGACY_KEYS = setOf("Tests-Passed", "Tests-Failed", "Tests-Skipped")
+
+        /** This check owns exactly the `Tested: unit` lines that carry `result=`, so hand-written `Tested:` lines survive a rerun. */
+        private val OWNER = CommitTrailers.Owner { key, value -> key in LEGACY_KEYS || (key == CommitMessage.TESTED && CommitMessage.isTestCheckLine(value)) }
+
+        /** e.g. `Tested: unit@vulkan target=NihilTestRDG_vulkan result=passed cases=92 cached=0 profile=test-release` */
+        fun unitLine(r: UnitResult, backend: String?): String = buildString {
+            append("${CommitMessage.TESTED}: unit")
+            backend?.let { append("@$it") }
+            r.target?.let { append(" target=$it") }
+            r.library?.let { append(" library=$it") }
+            append(" result=${r.result}")
+            r.cases?.let { append(" cases=$it") }
+            r.cached?.let { append(" cached=$it") }
+            r.profile?.let { append(" profile=$it") }
+            if (r.dirty) append(" worktree=dirty")
+        }
+
+        /**
+         * The backend an executable tests, from its suffix: the schema's `test_suffix` when there is a schema
+         * ([suffixes]), otherwise whatever follows the last `_` (`NihilTestRDG_vulkan` -> vulkan).
+         */
+        fun backendOf(target: String, suffixes: Map<String, String>?): String? =
+            if (suffixes != null) suffixes.entries.firstOrNull { target.endsWith(it.value) }?.key
+            else target.substringAfterLast('_', "").lowercase().takeIf { it.isNotEmpty() }
 
         private fun TargetRun.describe(): String = when (status) {
             TestStatus.PASSED -> target

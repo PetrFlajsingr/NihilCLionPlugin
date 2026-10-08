@@ -14,6 +14,7 @@ import com.intellij.ui.dsl.builder.rows
 import com.jetbrains.cidr.cpp.cmake.CMakeSettings
 import cz.nihil_engine.nihil_utils_plugin.project.BuildTargetsConfig
 import cz.nihil_engine.nihil_utils_plugin.project.CVarsConfig
+import cz.nihil_engine.nihil_utils_plugin.project.CommitSchemaConfig
 import cz.nihil_engine.nihil_utils_plugin.project.CommitTestsConfig
 import cz.nihil_engine.nihil_utils_plugin.project.NihilFeature
 import cz.nihil_engine.nihil_utils_plugin.project.NihilProjectConfig
@@ -33,6 +34,7 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
     private var profileName = ""
     private var testProfile: String? = null
     private var testTargets = ""
+    private var schemaPath = ""
     private var cvarPort = ""
     private var cvarPollMs = ""
 
@@ -87,6 +89,13 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
                 }
             }
 
+            group("Commit Schema") {
+                row("Schema file:") {
+                    textField().bindText(::schemaPath).align(AlignX.FILL)
+                        .comment("From the project root, e.g. <code>tools/commit-schema/schema.toml</code>. A game's schema extends the engine's through <code>engine/</code>.")
+                }
+            }
+
             group("Console Variables") {
                 row("Control port:") {
                     textField().bindText(::cvarPort).columns(6)
@@ -129,6 +138,7 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
         profileName = config.buildTargets.profileName
         testProfile = config.commitTests.profile
         testTargets = config.commitTests.targets.entries.joinToString("\n") { (library, t) -> "$library = ${t.joinToString(", ")}" }
+        schemaPath = config.commitSchema.path
         cvarPort = config.cvars.port.toString()
         cvarPollMs = config.cvars.pollIntervalMs.toString()
     }
@@ -164,6 +174,7 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
             features = features.filterValues { it }.keys,
             buildTargets = BuildTargetsConfig(cmakeVariable.trim(), targetList, defaultTarget.trim(), profileName.trim()),
             commitTests = CommitTestsConfig(profile, overrides),
+            commitSchema = CommitSchemaConfig(schemaPath.trim().ifEmpty { CommitSchemaConfig().path }),
             cvars = CVarsConfig(port, pollMs),
         )
     }
@@ -182,6 +193,7 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
             NihilFeature.NEW_MODULE to ("New module" to "File | New > Nihil Library, App or Tool from .idea/nihil_templates"),
             NihilFeature.COMMIT_TESTS to ("Commit tests" to "Build and run the tests of libraries a commit touches, and record the result in the message"),
             NihilFeature.COMMIT_ASSERT_IDS to ("Commit assert ID check" to "Block commits that duplicate an assert ID"),
+            NihilFeature.COMMIT_SCHEMA to ("Commit schema" to "Check commit messages against the schema file, live while typing and at commit time"),
             NihilFeature.FEATURE_FLAGS to ("Feature flags" to "Values of NIHIL_IS_ENABLED flags in every build type, inline and in a matrix tool window"),
             NihilFeature.CVARS to ("Console variables" to "Go to cvar, console links, and live values of a running app over its console control port"),
             NihilFeature.ENGINE_ROOT_EXCLUSION to ("Engine root exclusion" to "Exclude engine/ while the selected profile builds against a linked engine checkout, and disabled profiles' build dirs"),

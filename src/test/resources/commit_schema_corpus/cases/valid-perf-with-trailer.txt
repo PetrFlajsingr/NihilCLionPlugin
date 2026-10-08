@@ -1,0 +1,5 @@
+perf(rdg): alias transient textures across queues
+
+Tested: perf@vulkan bistro, 4K
+Perf: pass=VizbufferFill backend=vulkan gpu=rtx5080 res=3840x2160 before=1.42ms after=1.18ms
+Commit-Schema: 1

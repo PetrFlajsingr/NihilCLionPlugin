@@ -39,7 +39,6 @@ class TestSelectionTest {
         val selected = select(root, "src/foundation/Common/Public/NihilCommon/Vector.ixx")
         assertEquals(listOf("Common"), selected.map { it.library })
         assertEquals(listOf("NihilTestCommon"), selected.single().targets)
-        assertEquals("NihilCommon", selected.single().displayName)
     }
 
     @Test

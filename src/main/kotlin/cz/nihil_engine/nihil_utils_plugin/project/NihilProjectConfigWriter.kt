@@ -30,6 +30,9 @@ object NihilProjectConfigWriter {
         for (library in doc.keys("commit_tests.targets") - ct.targets.keys) doc.remove("commit_tests.targets", library)
         for ((library, targets) in ct.targets) doc.set("commit_tests.targets", library, array(targets))
 
+        val schemaPath = config.commitSchema.path
+        doc.setUnlessDefault("commit_schema", "path", quote(schemaPath), schemaPath == CommitSchemaConfig().path)
+
         val cv = config.cvars
         val cvDefaults = CVarsConfig()
         doc.setUnlessDefault("cvars", "port", cv.port.toString(), cv.port == cvDefaults.port)

@@ -36,6 +36,8 @@ dependencies {
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("org.jetbrains.plugins.clion.radler")
         bundledPlugin("PythonCore")
+        // BaseCommitMessageInspection; at runtime the plugin reaches it through <depends>com.intellij.modules.vcs</depends>
+        bundledModule("intellij.platform.vcs.impl")
     }
 }
 

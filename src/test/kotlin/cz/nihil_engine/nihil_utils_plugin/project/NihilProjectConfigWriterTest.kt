@@ -104,4 +104,16 @@ class NihilProjectConfigWriterTest {
         assertEquals("${NihilProjectConfigWriter.HEADER}\n\n[features]\ncvars = true\n\n[cvars]\nport = 9000\n", text)
         assertEquals(CVarsConfig(port = 9000), parse(text).cvars)
     }
+
+    @Test
+    fun `commit schema path is written only when it differs from the default`() {
+        val defaults = NihilProjectConfigWriter.update(null, config(NihilFeature.COMMIT_SCHEMA))
+        assertEquals("${NihilProjectConfigWriter.HEADER}\n\n[features]\ncommit_schema = true\n", defaults)
+        assertEquals(CommitSchemaConfig(), parse(defaults).commitSchema)
+
+        val custom = config(NihilFeature.COMMIT_SCHEMA).copy(commitSchema = CommitSchemaConfig("tools/schema.toml"))
+        val text = NihilProjectConfigWriter.update(defaults, custom)
+        assertEquals("${NihilProjectConfigWriter.HEADER}\n\n[features]\ncommit_schema = true\n\n[commit_schema]\npath = \"tools/schema.toml\"\n", text)
+        assertEquals(CommitSchemaConfig("tools/schema.toml"), parse(text).commitSchema)
+    }
 }

@@ -1,0 +1,3 @@
+fix(rdg): release transient buffers
+
+Tested: build-only

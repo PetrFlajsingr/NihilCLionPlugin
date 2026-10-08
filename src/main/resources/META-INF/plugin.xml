@@ -72,9 +72,12 @@
                     factoryClass="cz.nihil_engine.nihil_utils_plugin.feature_flags.FeatureFlagsToolWindowFactory"
                     anchor="bottom" secondary="true" canCloseContents="false"
                     icon="AllIcons.Nodes.Parameter"/>
-        <!-- Commit checks: inactive unless .idea/nihil_plugin.toml enables commit_tests / commit_assert_ids -->
-        <checkinHandlerFactory implementation="cz.nihil_engine.nihil_utils_plugin.commit_checks.NihilTestsCheckinHandlerFactory"/>
+        <!-- Commit checks: inactive unless .idea/nihil_plugin.toml enables commit_tests / commit_assert_ids / commit_schema -->
+        <checkinHandlerFactory id="nihilTests" implementation="cz.nihil_engine.nihil_utils_plugin.commit_checks.NihilTestsCheckinHandlerFactory"/>
         <checkinHandlerFactory implementation="cz.nihil_engine.nihil_utils_plugin.commit_checks.DuplicateAssertIdCheckinHandlerFactory"/>
+        <!-- LATE checks run one at a time in this order: the schema check must see the Tested: unit lines the test check writes -->
+        <checkinHandlerFactory implementation="cz.nihil_engine.nihil_utils_plugin.commit_schema.CommitSchemaCheckinHandlerFactory" order="after nihilTests"/>
+        <vcs.commitMessageInspection implementation="cz.nihil_engine.nihil_utils_plugin.commit_schema.CommitSchemaInspection"/>
     </extensions>
 
     <projectListeners>

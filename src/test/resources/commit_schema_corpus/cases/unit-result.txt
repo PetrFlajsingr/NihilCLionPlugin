@@ -1,0 +1,4 @@
+fix(rdg): release transient buffers
+
+Commit-Schema: 1
+Tested: unit@vulkan target=NihilTestRDG_vulkan result=great

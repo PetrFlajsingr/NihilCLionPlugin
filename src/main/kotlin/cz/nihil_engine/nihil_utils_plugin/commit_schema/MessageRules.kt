@@ -14,6 +14,11 @@ object MessageRules {
     const val MAX_SUBJECT = 256
     val UNIT_RESULTS = setOf("passed", "failed", "crashed", "build-failed", "skipped")
 
+    /** The trailers this format defines, besides the `Assert-IDs-*` family. */
+    private val TRAILER_KEYS = setOf(
+        CommitMessage.TESTED, "Also", "Follow-up", "Closes-Follow-up", "Perf", "BREAKING-CHANGE", CommitMessage.SCHEMA, CommitMessage.CHECKS_TREE,
+    )
+
     private val HEADER = Regex("""^([a-z][a-z0-9-]*)\(([^()\s]*)\): (.*)$""")
     private val SPACED_HEADER = Regex("""^([a-z][a-z0-9-]*)\(([^()]*\s[^()]*)\): (.*)$""")
     private val SCOPE = Regex("""^[a-z0-9][a-z0-9.-]*$""")
@@ -28,6 +33,20 @@ object MessageRules {
 
     fun header(line: String): Header? =
         HEADER.matchEntire(line)?.let { Header(it.groupValues[1], it.groupValues[2].split(','), it.groupValues[3]) }
+
+    /** [header], also accepting spaces around the scopes (`fix(rdg, rhi): x`), for reading a draft rather than checking it. */
+    fun looseHeader(line: String): Header? =
+        header(line) ?: SPACED_HEADER.matchEntire(line)?.let { m ->
+            Header(m.groupValues[1], m.groupValues[2].split(',').map { it.trim() }.filter { it.isNotEmpty() }, m.groupValues[3])
+        }
+
+    /** The parts of a `Tested:` value: `kind[@backend,backend] [text]`. */
+    data class TestedParts(val kind: String, val backends: List<String>, val text: String)
+
+    fun testedParts(value: String): TestedParts? =
+        TESTED.matchEntire(value)?.let { m ->
+            TestedParts(m.groupValues[1], m.groups[2]?.value?.split(',')?.filter { it.isNotEmpty() }.orEmpty(), m.groupValues[3].trim())
+        }
 
     /** Tokens of a check line's value, `key=value` each; null when one isn't. */
     fun pairs(value: String): Map<String, String>? {
@@ -59,7 +78,29 @@ object MessageRules {
         }
 
         checkTrailers(message, schema, scopes, problems)
+        checkStrayTrailers(message, problems)
         return problems
+    }
+
+    /**
+     * Lines that look like this format's trailers but that git doesn't read as trailers: they sit in the body, or the
+     * last paragraph has a line that isn't `Key: value`. Only a warning, since the body may quote a trailer.
+     */
+    private fun checkStrayTrailers(message: CommitMessage, problems: MutableList<SchemaProblem>) {
+        val trailerLines = message.trailers.map { it.line }.toSet()
+        val last = message.paragraphs.lastOrNull()?.takeIf { message.paragraphs.size > 1 }
+        val breaker = if (message.trailers.isEmpty()) last?.firstOrNull { !CommitMessage.TRAILER.matches(it.text) } else null
+        for (line in message.lines.drop(1)) {
+            if (line in trailerLines) continue
+            val key = CommitMessage.TRAILER.matchEntire(line.text)?.groupValues?.get(1) ?: continue
+            if (key !in TRAILER_KEYS && !key.startsWith(CommitMessage.ASSERT_IDS_PREFIX)) continue
+            val why = if (breaker != null && last != null && line in last) {
+                "the last paragraph has a line that isn't Key: value ('${breaker.text.take(40)}'), so git reads none of it as trailers"
+            } else {
+                "git reads trailers only from the last paragraph; move it there"
+            }
+            problems += SchemaProblem("stray-trailer", "$key: isn't a trailer here: $why", line.range, SchemaProblem.Severity.WARNING)
+        }
     }
 
     private fun checkSubject(subject: CommitMessage.Line, schema: CommitSchema, scopes: Set<String>, problems: MutableList<SchemaProblem>) {

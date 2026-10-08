@@ -98,6 +98,15 @@
     </projectListeners>
 
     <actions>
+        <!-- Commit message toolbar; hidden unless .idea/nihil_plugin.toml enables commit_schema -->
+        <action id="Nihil.ComposeCommitMessage"
+                class="cz.nihil_engine.nihil_utils_plugin.commit_schema.ComposeCommitMessageAction"
+                text="Compose Commit Message..."
+                description="Write the commit message in the commit schema's form, pre-filled from the commit's files"
+                icon="AllIcons.Actions.Edit">
+            <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
+        </action>
+
         <group id="cz.nihil_engine.nihil_utils_plugin.MainMenuActionGroup"
                class="cz.nihil_engine.nihil_utils_plugin.MainMenuActionGroup"
                text="NihilEngine" description="Actions for generating asserts and their IDs"

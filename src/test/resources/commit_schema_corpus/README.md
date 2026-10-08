@@ -8,5 +8,6 @@ the plugin's copy is compared with it whenever `NIHIL_ENGINE_DIR` is set.
 - `cases/<name>.txt`: a commit message, byte for byte.
 - `cases/<name>.expected`: the problem codes the message must produce, one per line, sorted; empty when it's valid.
 
-The codes cover what the hook checks, from the message alone. Rules that need the commit's files (`tested-required`,
-`backend-coverage`, `scope-coverage`) are the plugin's and aren't part of the corpus.
+The codes cover the rules that read the message alone, warnings included (`stray-trailer`). The rules that need the
+commit's files (`tested-required`, `backend-coverage`, `scope-coverage`) run in both the plugin and the hook but
+aren't part of the corpus; each has its own tests (the plugin's `ChangeRulesTest`, the engine's `selftest.py`).

@@ -23,6 +23,7 @@ import com.intellij.util.ui.UIUtil
 import cz.nihil_engine.nihil_utils_plugin.commit_schema.ComposedMessage.AlsoLine
 import cz.nihil_engine.nihil_utils_plugin.commit_schema.ComposedMessage.ExtraTrailer
 import cz.nihil_engine.nihil_utils_plugin.commit_schema.ComposedMessage.TestedLine
+import cz.nihil_engine.nihil_utils_plugin.commit_schema.ComposedMessage.YouTrackLine
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -51,7 +52,8 @@ class ComposerContext(
 )
 
 /**
- * The commit message as a form: type, scopes, subject and body, then rows for `Tested:`, `Also:` and other trailers.
+ * The commit message as a form: type, scopes, subject, body and the YouTrack command, then rows for `Tested:`, `Also:`
+ * and other trailers.
  * Every edit re-renders the message and runs the same rules as the inspection and the commit check, so the problems
  * and the preview are what the commit would see. [onApply] gets the rendered message.
  */
@@ -80,6 +82,16 @@ class CommitComposerPanel(
         lineWrap = true
         wrapStyleWord = true
         emptyText.text = "Why the change exists (optional)"
+    }
+    private val youtrackIssues = JBTextField(initial.youtrack.issues.joinToString(", "), 14).apply {
+        emptyText.text = "NE-138"
+        toolTipText = "One issue, or several separated by commas"
+    }
+    /** A new message offers Verified, the state a commit sets; an existing link-only line keeps its empty command. */
+    private val youtrackCommand = ComboBox(arrayOf("Verified", "Fixed", "")).apply {
+        isEditable = true
+        item = if (initial.youtrack.isBlank) "Verified" else initial.youtrack.command
+        toolTipText = "The YouTrack command to apply, e.g. Verified, Fixed; empty only links the commit"
     }
     private val testedRows = RowList<TestedRow>()
     private val alsoRows = RowList<AlsoRow>()
@@ -113,6 +125,11 @@ class CommitComposerPanel(
                 cell(subjectCounter)
             }
             row("Body:") { scrollCell(bodyArea).align(AlignX.FILL) }
+            row("YouTrack:") {
+                cell(youtrackIssues)
+                cell(youtrackCommand)
+                comment("Written as the last line: YouTrack posts every line after a command as an issue comment")
+            }
             group("Tested") {
                 row { cell(testedRows).align(AlignX.FILL) }
                 row { link("+ Tested line") { testedRows.add(TestedRow(TestedLine())).focus() } }
@@ -150,7 +167,9 @@ class CommitComposerPanel(
         })
 
         typeCombo.addActionListener { refresh() }
-        listOf(subjectField, bodyArea).forEach { it.document.addDocumentListener(onEdit()) }
+        youtrackCommand.addActionListener { refresh() }
+        (youtrackCommand.editor.editorComponent as? JTextField)?.document?.addDocumentListener(onEdit())
+        listOf(subjectField, bodyArea, youtrackIssues).forEach { it.document.addDocumentListener(onEdit()) }
         initialText = rendered
         refresh()
     }
@@ -167,7 +186,15 @@ class CommitComposerPanel(
         tested = testedRows.rows.map { it.value() },
         extra = extraRows.rows.map { it.value() },
         checkLines = checkLines,
+        youtrack = youtrackLine(),
     )
+
+    /** A command without an issue is the combo's default, not something the user wrote. */
+    private fun youtrackLine(): YouTrackLine {
+        val issues = youtrackIssues.text.split(',', ' ').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }
+        if (issues.isEmpty()) return YouTrackLine()
+        return YouTrackLine(issues, ((youtrackCommand.editor.editorComponent as? JTextField)?.text ?: youtrackCommand.item.orEmpty()).trim())
+    }
 
     private fun refresh() {
         if (refreshing) return

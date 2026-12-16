@@ -26,17 +26,69 @@ enum class NihilFeature(val key: String) {
     CVARS("cvars"),
     /** Excludes engine/ while the selected profile's NIHIL_ENGINE_DIR is a linked checkout, and disabled profiles' build dirs. */
     ENGINE_ROOT_EXCLUSION("engine_root_exclusion"),
+    /** Before your build or run, asks whether to go on when an agent holds what it uses (the engine's machine-wide leases). */
+    AGENT_LEASES("agent_leases"),
 }
 
-data class BuildTargetsConfig(
-    /** CMake cache variable that selects the target, read from a profile's generation options. */
-    val cmakeVariable: String = "NIHIL_BUILD_TARGET",
-    val targets: List<String> = listOf("Game", "Editor", "Tools"),
-    /** Target of a profile that doesn't set [cmakeVariable]; its profile name has no target part. */
-    val defaultTarget: String = "Game",
-    /** Profile name pattern with `{variant}` and `{target}` placeholders. */
-    val profileName: String = "{variant} {target}",
-)
+/**
+ * A Platform combo entry: where the build runs. It picks the CMake profiles built for its OS, and may change what
+ * Debug (a CLion debug profile) and Run (a wrapper around the program) do.
+ */
+data class PlatformConfig(
+    /** The `[platforms.<id>]` table name; what workspace.xml remembers. */
+    val id: String,
+    val label: String = id,
+    /** The OS its profiles build for: [HOST] (the IDE's own) or an OS name (`Windows`, `Linux`). */
+    val os: String = HOST,
+    /** CLion debug profile made current while this platform is selected; null restores the one used before. */
+    val debugProfile: String? = null,
+    /** Run wraps the program in this command: `${EXE}` is the program, `${PROJECT_DIR}` the project. Empty: unwrapped. */
+    val run: List<String> = emptyList(),
+    /** Axis -> the values this platform offers; an axis not listed is unrestricted. */
+    val only: Map<String, List<String>> = emptyMap(),
+) {
+    val buildsForHost: Boolean get() = os.equals(HOST, ignoreCase = true)
+
+    fun allows(values: Map<String, String>): Boolean =
+        only.all { (axis, allowed) -> values[axis]?.let { v -> allowed.any { it.equals(v, ignoreCase = true) } } ?: true }
+
+    companion object {
+        const val HOST = "host"
+    }
+}
+
+/**
+ * The run toolbar's build selector: one combo per axis in front of the run configuration, a Platform combo after it.
+ * A CMake profile's axis values come from its configure preset's `vendor.<vendor>` block (inheritance resolved),
+ * else from [cacheVariables], else from [defaults].
+ */
+data class BuildSelectorConfig(
+    val axes: List<String> = listOf("variant", "target"),
+    /** Vendor key of the preset metadata block. */
+    val vendor: String = "nihil-engine.cz",
+    /** Preset or profile name globs (`*`, `?`) kept off the grid; they stay selectable under "Other profiles". */
+    val exclude: List<String> = emptyList(),
+    val labels: Map<String, String> = emptyMap(),
+    val defaults: Map<String, String> = mapOf("target" to "Game"),
+    /** Axis -> CMake cache variable it is read from when the vendor block doesn't set it. */
+    val cacheVariables: Map<String, String> = mapOf("target" to "NIHIL_BUILD_TARGET"),
+    /** In combo order; never empty. */
+    val platforms: List<PlatformConfig> = listOf(PlatformConfig("PC")),
+) {
+    fun label(axis: String): String = labels[axis] ?: axis.replaceFirstChar { it.uppercase() }
+
+    fun platform(id: String?): PlatformConfig? = platforms.firstOrNull { it.id == id }
+
+    fun isExcluded(name: String): Boolean = exclude.any { globRegex(it).matches(name) }
+
+    companion object {
+        /** The toolbar has this many axis slots. */
+        const val MAX_AXES = 4
+
+        private fun globRegex(glob: String): Regex =
+            Regex(glob.split("*").joinToString(".*") { part -> part.split("?").joinToString(".") { Regex.escape(it) } })
+    }
+}
 
 data class CommitTestsConfig(
     /** CMake profile the tests are built and run with: its name, or a preset profile's display name. */
@@ -61,7 +113,7 @@ data class NihilProjectConfig(
     /** False when `.idea/nihil_plugin.toml` doesn't exist; every feature is then off. */
     val present: Boolean,
     val features: Set<NihilFeature>,
-    val buildTargets: BuildTargetsConfig,
+    val buildSelector: BuildSelectorConfig = BuildSelectorConfig(),
     val commitTests: CommitTestsConfig = CommitTestsConfig(),
     val commitSchema: CommitSchemaConfig = CommitSchemaConfig(),
     val cvars: CVarsConfig = CVarsConfig(),
@@ -71,6 +123,6 @@ data class NihilProjectConfig(
     fun isEnabled(feature: NihilFeature): Boolean = feature in features
 
     companion object {
-        val ABSENT = NihilProjectConfig(present = false, features = emptySet(), buildTargets = BuildTargetsConfig())
+        val ABSENT = NihilProjectConfig(present = false, features = emptySet())
     }
 }

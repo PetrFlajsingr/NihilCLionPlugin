@@ -65,6 +65,11 @@ class CommitMessage(val text: String) {
         const val CHECKS_TREE = "Checks-Tree"
         const val TESTED = "Tested"
         const val ASSERT_IDS_PREFIX = "Assert-IDs-"
+        /**
+         * YouTrack applies `#ISSUE command` from a commit and posts every line after it as an issue comment, so the
+         * command rides in this trailer, which always comes last.
+         */
+        const val YOUTRACK = "YouTrack"
 
         val TRAILER = Regex("""^([A-Za-z0-9][A-Za-z0-9-]*):\s(.*)$""")
 

@@ -22,7 +22,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 
     intellijPlatform {
-        clion("263.5153.33") // CLion 2026.3 EAP
+        clion("263.7307.257") // CLion 2026.3.0.1
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
 
         // Add plugin dependencies for compilation here:
@@ -32,12 +32,19 @@ dependencies {
         bundledPlugin("com.intellij.modules.json")
         bundledPlugin("com.intellij.clion")
         bundledPlugin("com.intellij.cmake")
+        bundledPlugin("com.intellij.nativeDebug")
         bundledPlugin("org.jetbrains.plugins.yaml")
         bundledPlugin("org.intellij.plugins.markdown")
         bundledPlugin("org.jetbrains.plugins.clion.radler")
         bundledPlugin("PythonCore")
-        // BaseCommitMessageInspection; at runtime the plugin reaches it through <depends>com.intellij.modules.vcs</depends>
-        bundledModule("intellij.platform.vcs.impl")
+        // Since 2026.3 (263.7307) VCS is the bundled plugin com.intellij.platform.vcs (check-in handlers, VcsDataKeys,
+        // BaseCommitMessageInspection); at runtime the plugin reaches it through <depends>com.intellij.modules.vcs</depends>,
+        // an alias that plugin declares.
+        bundledPlugin("com.intellij.platform.vcs")
+        // Change, CommitContext and InclusionListener: platform modules of their own (lib/intellij.platform.vcs.core.jar,
+        // lib/intellij.platform.vcs.shared.jar)
+        bundledModule("intellij.platform.vcs.core")
+        bundledModule("intellij.platform.vcs.shared")
     }
 }
 

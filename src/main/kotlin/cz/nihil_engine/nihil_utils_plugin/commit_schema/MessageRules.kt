@@ -17,7 +17,22 @@ object MessageRules {
     /** The trailers this format defines, besides the `Assert-IDs-*` family. */
     private val TRAILER_KEYS = setOf(
         CommitMessage.TESTED, "Also", "Follow-up", "Closes-Follow-up", "Perf", "BREAKING-CHANGE", CommitMessage.SCHEMA, CommitMessage.CHECKS_TREE,
+        CommitMessage.YOUTRACK,
     )
+
+    private const val ISSUE = """[A-Z][A-Z0-9_]*-[0-9]+"""
+    private val YOUTRACK_FORM = Regex("""^(#$ISSUE|\(#$ISSUE(?:, #$ISSUE)*\))(?: (.*))?$""")
+    /** Where YouTrack would read a command: `#ISSUE` or `^ISSUE` at the start of a line or after a space or '('. */
+    private val YOUTRACK_COMMAND = Regex("""(?:^|[\s(])([#^]$ISSUE)(?![A-Za-z0-9_-])""")
+    private val ISSUE_ID = Regex("""#($ISSUE)""")
+
+    /** The parts of a `YouTrack:` value: the issue ids without `#`, and the command (empty when it only links). */
+    data class YouTrackParts(val issues: List<String>, val command: String)
+
+    fun youTrackParts(value: String): YouTrackParts? =
+        YOUTRACK_FORM.matchEntire(value)?.let { m ->
+            YouTrackParts(ISSUE_ID.findAll(m.groupValues[1]).map { it.groupValues[1] }.toList(), m.groupValues[2].trim())
+        }
 
     private val HEADER = Regex("""^([a-z][a-z0-9-]*)\(([^()\s]*)\): (.*)$""")
     private val SPACED_HEADER = Regex("""^([a-z][a-z0-9-]*)\(([^()]*\s[^()]*)\): (.*)$""")
@@ -79,7 +94,25 @@ object MessageRules {
 
         checkTrailers(message, schema, scopes, problems)
         checkStrayTrailers(message, problems)
+        checkYouTrackCommands(message, problems)
         return problems
+    }
+
+    /**
+     * A `#ISSUE` outside the `YouTrack:` trailer: YouTrack would run the rest of its line as a command and post the lines
+     * after it as a comment. Only a warning, since a body may mention an issue on purpose.
+     */
+    private fun checkYouTrackCommands(message: CommitMessage, problems: MutableList<SchemaProblem>) {
+        val trailerLines = message.trailers.filter { it.key == CommitMessage.YOUTRACK }.map { it.line }.toSet()
+        for (line in message.lines) {
+            if (line in trailerLines) continue
+            val id = YOUTRACK_COMMAND.find(line.text)?.groups?.get(1) ?: continue
+            problems += SchemaProblem(
+                "youtrack-command",
+                "YouTrack reads ${id.value} here as a command and posts every line after it as an issue comment; put it in a 'YouTrack:' trailer, the last line",
+                line.start + id.range.first..line.start + id.range.last, SchemaProblem.Severity.WARNING,
+            )
+        }
     }
 
     /**
@@ -179,6 +212,17 @@ object MessageRules {
                     problems += SchemaProblem("empty-trailer", "Say what breaks", trailer.line.range)
                 }
                 "Perf", CommitMessage.CHECKS_TREE -> requirePairs(trailer, problems)
+                CommitMessage.YOUTRACK -> {
+                    if (!YOUTRACK_FORM.matches(trailer.value)) {
+                        problems += SchemaProblem("youtrack-form", "YouTrack: takes #ISSUE [command] or (#ISSUE, #ISSUE) [command], e.g. #NE-138 Verified", trailer.valueRange)
+                    }
+                    if (trailers.take(index).any { it.key == CommitMessage.YOUTRACK }) {
+                        problems += SchemaProblem("duplicate-youtrack", "YouTrack appears more than once; name several issues as (#NE-1, #NE-2)", trailer.line.range)
+                    }
+                    if (index != trailers.lastIndex) {
+                        problems += SchemaProblem("youtrack-last", "YouTrack: goes last: YouTrack posts every line after the command as an issue comment", trailer.line.range)
+                    }
+                }
                 else -> if (trailer.key.startsWith(CommitMessage.ASSERT_IDS_PREFIX)) requirePairs(trailer, problems)
             }
         }

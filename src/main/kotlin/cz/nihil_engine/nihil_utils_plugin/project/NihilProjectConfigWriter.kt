@@ -18,12 +18,7 @@ object NihilProjectConfigWriter {
             if (enabled || doc.has("features", feature.key)) doc.set("features", feature.key, enabled.toString())
         }
 
-        val bt = config.buildTargets
-        val btDefaults = BuildTargetsConfig()
-        doc.setUnlessDefault("build_targets", "cmake_variable", quote(bt.cmakeVariable), bt.cmakeVariable == btDefaults.cmakeVariable)
-        doc.setUnlessDefault("build_targets", "targets", array(bt.targets), bt.targets == btDefaults.targets)
-        doc.setUnlessDefault("build_targets", "default_target", quote(bt.defaultTarget), bt.defaultTarget == btDefaults.defaultTarget)
-        doc.setUnlessDefault("build_targets", "profile_name", quote(bt.profileName), bt.profileName == btDefaults.profileName)
+        // [build_selector] and [platforms.*] are edited by hand only: their tables are left as they are.
 
         val ct = config.commitTests
         doc.setUnlessDefault("commit_tests", "profile", quote(ct.profile), ct.profile == CommitTestsConfig().profile)

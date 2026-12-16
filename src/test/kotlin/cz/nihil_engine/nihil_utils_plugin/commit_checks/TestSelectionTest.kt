@@ -30,8 +30,68 @@ class TestSelectionTest {
         return root
     }
 
-    private fun select(root: File, vararg paths: String, overrides: Map<String, List<String>> = emptyMap()) =
-        TestSelection.select(root, paths.map { File(root, it) }, targets, overrides)
+    private fun select(root: File, vararg paths: String, overrides: Map<String, List<String>> = emptyMap(), available: List<String> = targets) =
+        TestSelection.select(root, paths.map { File(root, it) }, available, overrides)
+
+    /** The engine's other target kinds: plugins nested in their host library, a tool, and a platform root. */
+    private fun extendedTree(): File {
+        val root = tree()
+        fun write(path: String, text: String = "") = File(root, path).apply { parentFile.mkdirs(); writeText(text) }
+        write("src/render/MatSys/CMakeLists.txt", "nihil_library(NAME MatSys)")
+        write("src/render/MatSys/Plugins/Slang/CMakeLists.txt", "nihil_plugin(NAME MatSys.Slang)")
+        write("src/render/MatSys/Plugins/Slang/Compiler.cpp")
+        write("src/render/RHI/CMakeLists.txt", "nihil_library(NAME RHI)")
+        write("src/render/RHI/Backends/Vulkan/CMakeLists.txt", "nihil_plugin(\n NAME RHI.Vulkan\n PLATFORMS windows)")
+        write("src/render/RHI/Backends/Vulkan/Device.cpp")
+        write("src/tools/NihilMeshletConverter/CMakeLists.txt", "nihil_tool_executable(\n NAME\n MeshletConverter)")
+        write("src/tools/NihilMeshletConverter/main.cpp")
+        write("src/foundation/HAL/CMakeLists.txt", "nihil_library(NAME HAL)")
+        write("src/platforms/Windows/Platform.cmake", "nihil_define_platform(Windows)")
+        write("src/platforms/Windows/HAL/File.cpp")
+        write("src/platforms/Windows/Tests/NihilHAL/CrashPath.cpp")
+        return root
+    }
+
+    private val extendedTargets = targets + listOf("NihilTestMatSys", "NihilTestRHI", "NihilTestRHI_vulkan", "NihilTestRHI_d3d12", "NihilTestMeshletConverter", "NihilTestHAL")
+
+    @Test
+    fun `a plugin without tests of its own is tested by its host library`() {
+        val root = extendedTree()
+        val selected = select(root, "src/render/MatSys/Plugins/Slang/Compiler.cpp", available = extendedTargets).single()
+        assertEquals("MatSys", selected.library)
+        assertEquals(listOf("NihilTestMatSys"), selected.targets)
+        assertTrue(File(root, "src/render/MatSys").canonicalFile in selected.inputs)
+        assertEquals(setOf("MatSys.Slang"), TestSelection.librariesTouched(root, listOf(File(root, "src/render/MatSys/Plugins/Slang/Compiler.cpp"))).libraries)
+    }
+
+    @Test
+    fun `a toml entry for a plugin stops the fallback`() {
+        val root = extendedTree()
+        val vulkan = "src/render/RHI/Backends/Vulkan/Device.cpp"
+        assertEquals(listOf("NihilTestRHI", "NihilTestRHI_d3d12", "NihilTestRHI_vulkan"), select(root, vulkan, available = extendedTargets).single().targets)
+        val overridden = select(root, vulkan, overrides = mapOf("RHI.Vulkan" to listOf("NihilTestRHI_vulkan")), available = extendedTargets).single()
+        assertEquals("RHI.Vulkan", overridden.library)
+        assertEquals(listOf("NihilTestRHI_vulkan"), overridden.targets)
+        assertTrue(select(root, vulkan, overrides = mapOf("RHI.Vulkan" to emptyList()), available = extendedTargets).isEmpty())
+    }
+
+    @Test
+    fun `a tool selects its own tests`() {
+        val selected = select(extendedTree(), "src/tools/NihilMeshletConverter/main.cpp", available = extendedTargets)
+        assertEquals(listOf("NihilTestMeshletConverter"), selected.single().targets)
+    }
+
+    @Test
+    fun `platform layer files select their library's tests and are among its inputs`() {
+        val root = extendedTree()
+        val layer = select(root, "src/platforms/Windows/HAL/File.cpp", available = extendedTargets).single()
+        assertEquals("HAL", layer.library)
+        assertEquals(listOf("NihilTestHAL"), layer.targets)
+        val inputs = layer.inputs.map { it.relativeTo(root.canonicalFile).invariantSeparatorsPath }
+        assertEquals(listOf("src/foundation/HAL", "src/platforms/Windows/HAL", "src/platforms/Windows/Tests/NihilHAL", "src/tests/LoggerStartup.cpp"), inputs)
+        assertEquals(listOf("HAL"), select(root, "src/platforms/Windows/Tests/NihilHAL/CrashPath.cpp", available = extendedTargets).map { it.library })
+        assertTrue(select(root, "src/platforms/Windows/Platform.cmake", available = extendedTargets).isEmpty())
+    }
 
     @Test
     fun `a library source selects its tests`() {

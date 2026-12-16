@@ -28,25 +28,66 @@ class NihilProjectConfigParserTest {
             args_popup = false
             assert_menu = true
 
-            [build_targets]
-            cmake_variable = "NIHIL_BUILD_TARGET"
-            targets = ["Game", "Editor", "Tools"]
-            default_target = "Game"      # target when the option is absent
-            profile_name = "{variant} {target}"   # Game profiles omit the target part
+            [build_selector]
+            axes = ["variant", "target", "engine"]
+            exclude = ["test-windows-ext", "*-tools"]
+
+            [build_selector.labels]
+            variant = "Configuration"
+
+            [build_selector.defaults]
+            target = "Game"
+            engine = "Submodule"
+
+            [build_selector.cache_variables]
+            target = "NIHIL_BUILD_TARGET"
+
+            [platforms.PC]
+            label = "PC"
+            os = "host"
+
+            [platforms.SteamDeck]
+            label = "Steam Deck"
+            os = "Linux"
+            debug_profile = "Steam Deck"
+            run = ["python3", "${'$'}{PROJECT_DIR}/scripts/deck.py", "ide-run", "--exe", "${'$'}{EXE}", "--"]   # one line
+
+            [platforms.SteamDeck.only]
+            target = ["Game"]
             """.trimIndent()
         )
         assertTrue(config.present)
         assertEquals(setOf(NihilFeature.BUILD_TARGET_SELECTOR, NihilFeature.TOOL_BUTTONS, NihilFeature.ASSERT_MENU), config.features)
-        assertEquals(BuildTargetsConfig(), config.buildTargets)
         assertEquals(emptyList<String>(), config.problems)
+        val selector = config.buildSelector
+        assertEquals(listOf("variant", "target", "engine"), selector.axes)
+        assertEquals("Configuration", selector.label("variant"))
+        assertEquals("Engine", selector.label("engine"))
+        assertEquals(mapOf("target" to "Game", "engine" to "Submodule"), selector.defaults)
+        assertTrue(selector.isExcluded("linux-debug-tools"))
+        assertFalse(selector.isExcluded("linux-debug"))
+        assertEquals(listOf("PC", "SteamDeck"), selector.platforms.map { it.id })
+        val deck = selector.platforms[1]
+        assertEquals(
+            PlatformConfig(
+                id = "SteamDeck", label = "Steam Deck", os = "Linux", debugProfile = "Steam Deck",
+                run = listOf("python3", "${'$'}{PROJECT_DIR}/scripts/deck.py", "ide-run", "--exe", "${'$'}{EXE}", "--"),
+                only = mapOf("target" to listOf("Game")),
+            ),
+            deck,
+        )
+        assertTrue(selector.platforms[0].buildsForHost)
+        assertTrue(deck.allows(mapOf("target" to "game")))
+        assertFalse(deck.allows(mapOf("target" to "Editor")))
     }
 
     @Test
-    fun `empty file is present with every feature off and default build targets`() {
+    fun `empty file is present with every feature off and the default selector`() {
         val config = parse("")
         assertTrue(config.present)
         assertEquals(emptySet<NihilFeature>(), config.features)
-        assertEquals(BuildTargetsConfig(), config.buildTargets)
+        assertEquals(BuildSelectorConfig(), config.buildSelector)
+        assertEquals(listOf(PlatformConfig("PC")), config.buildSelector.platforms)
     }
 
     @Test
@@ -58,14 +99,20 @@ class NihilProjectConfigParserTest {
             speculo = true
             [build_targets]
             targets = ["Game", "Tools"]
-            default_target = "Editor"
-            profile_name = "{variant}"
+            [build_selector]
+            axes = ["a", "b", "os", "c", "d", "e"]
+            colour = "red"
+            [platforms.Deck.only]
+            target = ["Game"]
+            [platforms.X.Y]
+            os = "Linux"
             """.trimIndent()
         )
         assertFalse(config.isEnabled(NihilFeature.TOOL_BUTTONS))
-        assertEquals("Game", config.buildTargets.defaultTarget)
-        assertEquals("{variant} {target}", config.buildTargets.profileName)
-        assertEquals(4, config.problems.size)
+        assertEquals(listOf("a", "b", "c", "d"), config.buildSelector.axes)
+        assertEquals(listOf(PlatformConfig("PC")), config.buildSelector.platforms)
+        // tool_buttons, speculo, build_targets, the os axis, too many axes, colour, only without a platform, X.Y
+        assertEquals(config.problems.joinToString("\n"), 8, config.problems.size)
     }
 
     @Test

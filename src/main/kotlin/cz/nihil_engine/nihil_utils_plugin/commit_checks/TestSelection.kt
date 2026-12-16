@@ -1,6 +1,6 @@
 package cz.nihil_engine.nihil_utils_plugin.commit_checks
 
-import cz.nihil_engine.nihil_utils_plugin.scaffold.EngineTree
+import cz.nihil_engine.nihil_utils_plugin.commit_schema.LibraryLocator
 import java.io.File
 
 /** A library whose tests a commit has to pass, and the files and directories whose content those tests cover. */
@@ -13,9 +13,13 @@ data class LibraryTests(
 
 /**
  * Which test targets a commit needs, from the engine tree's layout:
- * - a library's sources live under the nearest directory whose CMakeLists.txt declares it with `nihil_library`;
+ * - a changed file belongs to the target [LibraryLocator] finds for it: the nearest directory declaring a library,
+ *   plugin, tool or app, or the library a platform root's `HAL/`, `PlatformCore/`, `Platform/` or `Tests/Nihil<Name>`
+ *   directory belongs to;
  * - its tests live in `src/tests/Nihil<Name>` and build the `NihilTest<Name>` target, or `NihilTest<Name>_<variant>`
  *   when one test directory builds several executables (RDG_vulkan, RDG_d3d12);
+ * - a target without tests of its own (MatSys.Slang) is tested by the nearest library enclosing it that has some (MatSys),
+ *   unless the toml names its targets, an empty list included;
  * - anything else under `src/tests` (LoggerStartup.cpp, TestUtils) is shared by every test executable.
  */
 object TestSelection {
@@ -36,7 +40,11 @@ object TestSelection {
     ): List<LibraryTests> {
         val touched = librariesTouched(root, changedFiles)
         val libraries = if (touched.allTests) allTestedLibraries(availableTargets, overrides) else touched.libraries
-        return libraries.sorted().mapNotNull { library ->
+        val tested = libraries.mapNotNull { library ->
+            (listOf(library) + touched.enclosing[library].orEmpty())
+                .firstOrNull { it in overrides || targetsFor(it, availableTargets, overrides).isNotEmpty() }
+        }.toSortedSet()
+        return tested.mapNotNull { library ->
             val targets = targetsFor(library, availableTargets, overrides)
             if (targets.isEmpty()) return@mapNotNull null
             LibraryTests(library, targets, inputs(root, library, touched.libraryDirs[library]))
@@ -56,22 +64,27 @@ object TestSelection {
     }
 
     data class Touched(
+        /** The nearest owner of each changed file. */
         val libraries: Set<String>,
         /** The directory each library was found in, from walking up from a changed file. */
         val libraryDirs: Map<String, File>,
+        /** The libraries enclosing each of [libraries], nearest first: what tests it when it has no tests of its own. */
+        val enclosing: Map<String, List<String>>,
         /** A shared test file changed, so every test executable is affected. */
         val allTests: Boolean,
     )
 
     fun librariesTouched(root: File, changedFiles: Collection<File>): Touched {
-        val src = File(root, "src").canonicalFile
-        val tests = File(root, TESTS_DIR).canonicalFile
+        val top = root.canonicalFile
+        val tests = File(top, TESTS_DIR)
+        val locator = LibraryLocator(top)
         val libraries = sortedSetOf<String>()
         val dirs = HashMap<String, File>()
+        val enclosing = HashMap<String, List<String>>()
         var allTests = false
-        val declaredIn = HashMap<File, List<String>>()
 
         for (file in changedFiles.map { it.canonicalFile }) {
+            if (!file.startsWith(top)) continue
             if (file.startsWith(tests)) {
                 val first = file.relativeTo(tests).invariantSeparatorsPath.substringBefore('/')
                 // A file directly in src/tests has no directory part: it's shared, like TestUtils
@@ -79,19 +92,14 @@ object TestSelection {
                 if (isLibraryTestDir) libraries += first.removePrefix("Nihil") else allTests = true
                 continue
             }
-            if (!file.startsWith(src)) continue
-            var dir = file.parentFile
-            while (dir != null && dir.startsWith(src)) {
-                val names = declaredIn.getOrPut(dir) { librariesDeclaredIn(dir) }
-                if (names.isNotEmpty()) {
-                    libraries += names
-                    names.forEach { dirs.putIfAbsent(it, dir) }
-                    break
-                }
-                dir = dir.parentFile
-            }
+            val owners = locator.ownersOf(file.relativeTo(top).invariantSeparatorsPath)
+            val nearest = owners.firstOrNull() ?: continue
+            libraries += nearest.libraries
+            for (owner in owners) owner.dir?.let { dir -> owner.libraries.forEach { dirs.putIfAbsent(it, dir) } }
+            val outer = owners.drop(1).flatMap { it.libraries.sorted() }
+            nearest.libraries.forEach { enclosing.putIfAbsent(it, outer) }
         }
-        return Touched(libraries, dirs, allTests)
+        return Touched(libraries, dirs, enclosing, allTests)
     }
 
     fun targetsFor(library: String, availableTargets: Collection<String>, overrides: Map<String, List<String>>): List<String> {
@@ -111,14 +119,16 @@ object TestSelection {
         (availableTargets.mapNotNull { libraryOf(it, overrides) } + overrides.filterValues { it.isNotEmpty() }.keys).toSet()
 
     /**
-     * What a cached pass depends on: the library's own directory, its test directory and the shared test files.
-     * [knownDir] comes from the changed files; without it (only tests changed) the tree is searched for the library.
+     * What a cached pass depends on: the library's own directory, its test directory, its platform-layer and platform
+     * test directories, and the shared test files. [knownDir] comes from the changed files; without it (only tests or
+     * platform files changed) the tree is searched for the library.
      */
     private fun inputs(root: File, library: String, knownDir: File?): List<File> {
         val tests = File(root, TESTS_DIR)
         val libraryDir = knownDir ?: findLibraryDir(root, library)
         val shared = tests.listFiles { f -> f.isFile || f.name == "TestUtils" }?.sortedBy { it.name }.orEmpty()
-        return (listOfNotNull(libraryDir, File(tests, "Nihil$library").takeIf { it.isDirectory }) + shared)
+        return (listOfNotNull(libraryDir, File(tests, "Nihil$library").takeIf { it.isDirectory }) +
+            LibraryLocator.platformDirsOf(root, library) + shared)
             .map { it.canonicalFile }.distinct()
     }
 
@@ -126,16 +136,6 @@ object TestSelection {
         File(root, "src").walkTopDown()
             .onEnter { it.name != "tests" && it.name != "third_party" && !it.name.startsWith(".") && !it.name.startsWith("cmake-build") }
             .filter { it.isFile && it.name == "CMakeLists.txt" }
-            .firstOrNull { library in EngineTree.libraryNamesIn(it.readText()) }
+            .firstOrNull { library in LibraryLocator.targetNamesIn(it.readText()) }
             ?.parentFile
-
-    private fun librariesDeclaredIn(dir: File): List<String> {
-        val cmake = File(dir, "CMakeLists.txt")
-        if (!cmake.isFile) return emptyList()
-        return try {
-            EngineTree.libraryNamesIn(cmake.readText()).toList()
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
 }

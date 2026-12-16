@@ -12,7 +12,6 @@ import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.rows
 import com.jetbrains.cidr.cpp.cmake.CMakeSettings
-import cz.nihil_engine.nihil_utils_plugin.project.BuildTargetsConfig
 import cz.nihil_engine.nihil_utils_plugin.project.CVarsConfig
 import cz.nihil_engine.nihil_utils_plugin.project.CommitSchemaConfig
 import cz.nihil_engine.nihil_utils_plugin.project.CommitTestsConfig
@@ -28,10 +27,6 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
 
     /** What the form edits; [reload] fills it from the service. */
     private val features = NihilFeature.entries.associateWith { false }.toMutableMap()
-    private var cmakeVariable = ""
-    private var targets = ""
-    private var defaultTarget = ""
-    private var profileName = ""
     private var testProfile: String? = null
     private var testTargets = ""
     private var schemaPath = ""
@@ -69,11 +64,16 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
                 }
             }
 
-            group("Build Targets") {
-                row("CMake variable:") { textField().bindText(::cmakeVariable).comment("Cache variable a profile sets to pick its target") }
-                row("Targets:") { textField().bindText(::targets).align(AlignX.FILL).comment("Comma separated, e.g. Game, Editor, Tools") }
-                row("Default target:") { textField().bindText(::defaultTarget).comment("Target of profiles that don't set the variable") }
-                row("Profile name:") { textField().bindText(::profileName).comment("Uses {variant} and {target}") }
+            group("Build Selector") {
+                val selector = service.config.buildSelector
+                row {
+                    comment(
+                        "Combos: ${selector.axes.joinToString(" · ") { selector.label(it) }}, then the run configuration, then " +
+                            "Platform (${selector.platforms.joinToString(" · ") { it.label }}). Edit <code>[build_selector]</code> " +
+                            "and <code>[platforms.*]</code> in the file; the presets carry their values in " +
+                            "<code>vendor.\"${selector.vendor}\"</code>."
+                    )
+                }
             }
 
             group("Commit Tests") {
@@ -132,10 +132,6 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
     private fun reload() {
         val config = service.config
         NihilFeature.entries.forEach { features[it] = config.isEnabled(it) }
-        cmakeVariable = config.buildTargets.cmakeVariable
-        targets = config.buildTargets.targets.joinToString(", ")
-        defaultTarget = config.buildTargets.defaultTarget
-        profileName = config.buildTargets.profileName
         testProfile = config.commitTests.profile
         testTargets = config.commitTests.targets.entries.joinToString("\n") { (library, t) -> "$library = ${t.joinToString(", ")}" }
         schemaPath = config.commitSchema.path
@@ -145,11 +141,6 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
 
     @Throws(ConfigurationException::class)
     private fun toConfig(): NihilProjectConfig {
-        val targetList = splitList(targets)
-        if (targetList.isEmpty()) throw ConfigurationException("Build targets can't be empty")
-        if (defaultTarget.trim() !in targetList) throw ConfigurationException("Default target \"${defaultTarget.trim()}\" isn't one of the targets")
-        if ("{variant}" !in profileName || "{target}" !in profileName) throw ConfigurationException("Profile name must contain {variant} and {target}")
-        if (cmakeVariable.isBlank()) throw ConfigurationException("CMake variable can't be empty")
         val profile = testProfile?.trim().orEmpty()
         if (profile.isEmpty()) throw ConfigurationException("Test profile can't be empty")
 
@@ -172,7 +163,6 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
 
         return service.config.copy(
             features = features.filterValues { it }.keys,
-            buildTargets = BuildTargetsConfig(cmakeVariable.trim(), targetList, defaultTarget.trim(), profileName.trim()),
             commitTests = CommitTestsConfig(profile, overrides),
             commitSchema = CommitSchemaConfig(schemaPath.trim().ifEmpty { CommitSchemaConfig().path }),
             cvars = CVarsConfig(port, pollMs),
@@ -183,7 +173,7 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
 
     companion object {
         private val FEATURE_TEXT = mapOf(
-            NihilFeature.BUILD_TARGET_SELECTOR to ("Build target selector" to "Variant and target combos in front of CLion's profile combo"),
+            NihilFeature.BUILD_TARGET_SELECTOR to ("Build selector" to "Configuration, target and platform combos around the run configuration, in place of CLion's profile combo"),
             NihilFeature.TOOL_BUTTONS to ("Tool buttons" to "Dashboard, Tracy, RenderDoc and Log Viewer on the run toolbar"),
             NihilFeature.ARGS_POPUP to ("Args popup" to "Target-specific program arguments on the run toolbar"),
             NihilFeature.ASSERT_MENU to ("Assert menu" to "NihilEngine menu for inserting asserts and IDs"),
@@ -197,6 +187,7 @@ class NihilProjectSettingsConfigurable(private val project: Project) : Configura
             NihilFeature.FEATURE_FLAGS to ("Feature flags" to "Values of NIHIL_IS_ENABLED flags in every build type, inline and in a matrix tool window"),
             NihilFeature.CVARS to ("Console variables" to "Go to cvar, console links, and live values of a running app over its console control port"),
             NihilFeature.ENGINE_ROOT_EXCLUSION to ("Engine root exclusion" to "Exclude engine/ while the selected profile builds against a linked engine checkout, and disabled profiles' build dirs"),
+            NihilFeature.AGENT_LEASES to ("Agent lease warnings" to "Before a build or run, ask whether to go on when an agent is building its tree, using the GPU or measuring a capture"),
         )
     }
 }

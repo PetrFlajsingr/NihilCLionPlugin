@@ -8,8 +8,8 @@ class NihilProjectConfigWriterTest {
 
     private fun parse(text: String) = NihilProjectConfigParser.fromTables(SimpleToml.parse(text.lines()))
 
-    private fun config(vararg features: NihilFeature, build: BuildTargetsConfig = BuildTargetsConfig(), tests: CommitTestsConfig = CommitTestsConfig()) =
-        NihilProjectConfig(present = true, features = features.toSet(), buildTargets = build, commitTests = tests)
+    private fun config(vararg features: NihilFeature, tests: CommitTestsConfig = CommitTestsConfig()) =
+        NihilProjectConfig(present = true, features = features.toSet(), commitTests = tests)
 
     @Test
     fun `a new file holds only what differs from the defaults`() {
@@ -36,15 +36,14 @@ class NihilProjectConfigWriterTest {
             tool_buttons = false         # no buttons here
             hot_reload = true   # deliberate: unknown feature
 
-            # A non-default target setup.
-            [build_targets]
-            cmake_variable = "APP_TARGET"
-            targets = ["Client", "Server"]
-            default_target = "Client"
-            profile_name = "{target}-{variant}"
+            # The selector is edited by hand; the writer leaves it alone.
+            [build_selector]
+            axes = ["variant", "target", "engine"]   # a game repo
+
+            [platforms.SteamDeck]
+            os = "Linux"
         """.trimIndent()
-        val build = BuildTargetsConfig("APP_TARGET", listOf("Client", "Server", "Bot"), "Client", "{target}-{variant}")
-        val text = NihilProjectConfigWriter.update(existing, config(NihilFeature.TOOL_BUTTONS, NihilFeature.CONSOLE_LINKS, build = build))
+        val text = NihilProjectConfigWriter.update(existing, config(NihilFeature.TOOL_BUTTONS, NihilFeature.CONSOLE_LINKS))
         assertEquals(
             """
             # Only some features
@@ -54,12 +53,12 @@ class NihilProjectConfigWriterTest {
             hot_reload = true   # deliberate: unknown feature
             console_links = true
 
-            # A non-default target setup.
-            [build_targets]
-            cmake_variable = "APP_TARGET"
-            targets = ["Client", "Server", "Bot"]
-            default_target = "Client"
-            profile_name = "{target}-{variant}"
+            # The selector is edited by hand; the writer leaves it alone.
+            [build_selector]
+            axes = ["variant", "target", "engine"]   # a game repo
+
+            [platforms.SteamDeck]
+            os = "Linux"
 
             """.trimIndent(),
             text,
@@ -68,9 +67,9 @@ class NihilProjectConfigWriterTest {
 
     @Test
     fun `new keys go before the blank line that ends their table`() {
-        val existing = "[features]\nassert_menu = true\n\n[build_targets]\ncmake_variable = \"X\"\n"
-        val text = NihilProjectConfigWriter.update(existing, config(NihilFeature.ASSERT_MENU, NihilFeature.NEW_MODULE, build = BuildTargetsConfig(cmakeVariable = "X")))
-        assertEquals("[features]\nassert_menu = true\nnew_module = true\n\n[build_targets]\ncmake_variable = \"X\"\n", text)
+        val existing = "[features]\nassert_menu = true\n\n[cvars]\nport = 9000\n"
+        val text = NihilProjectConfigWriter.update(existing, config(NihilFeature.ASSERT_MENU, NihilFeature.NEW_MODULE).copy(cvars = CVarsConfig(port = 9000)))
+        assertEquals("[features]\nassert_menu = true\nnew_module = true\n\n[cvars]\nport = 9000\n", text)
     }
 
     @Test
@@ -88,7 +87,6 @@ class NihilProjectConfigWriterTest {
     fun `what it writes reads back the same`() {
         val original = config(
             NihilFeature.BUILD_TARGET_SELECTOR, NihilFeature.COMMIT_ASSERT_IDS,
-            build = BuildTargetsConfig("V", listOf("A", "B \"quoted\""), "A", "{variant}/{target}"),
             tests = CommitTestsConfig("Test (release)", mapOf("Common" to listOf("NihilTestCommon", "NihilTestCommonSlow"))),
         )
         assertEquals(original, parse(NihilProjectConfigWriter.update(null, original)))

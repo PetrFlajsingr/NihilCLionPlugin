@@ -148,6 +148,19 @@ class CommitCheckParsingTest {
     }
 
     @Test
+    fun `check lines go before a closing YouTrack line`() {
+        // YouTrack posts every line after its command as an issue comment, so the YouTrack line stays last
+        assertEquals(
+            "fix(rdg): x\n\nTested: build-only\nCommit-Schema: 1\nAssert-IDs-Unique: checked=3\nYouTrack: #NE-1 Verified",
+            CommitTrailers.apply("fix(rdg): x\n\nTested: build-only\nCommit-Schema: 1\nYouTrack: #NE-1 Verified", setOf("Assert-IDs-Unique"), listOf("Assert-IDs-Unique: checked=3")),
+        )
+        assertEquals(
+            "fix(rdg): x\n\nTested: build-only\nCommit-Schema: 1\nYouTrack: #NE-1 Verified",
+            CommitTrailers.withSchemaLine("fix(rdg): x\n\nTested: build-only\nYouTrack: #NE-1 Verified", 1),
+        )
+    }
+
+    @Test
     fun `unit lines`() {
         val passed = NihilTestsCheckinHandler.UnitResult("NihilTestRDG_vulkan", "passed", 92, 0, "test-release")
         assertEquals(

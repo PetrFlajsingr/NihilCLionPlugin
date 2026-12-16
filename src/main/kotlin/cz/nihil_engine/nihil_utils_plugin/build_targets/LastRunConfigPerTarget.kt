@@ -14,9 +14,8 @@ import cz.nihil_engine.nihil_utils_plugin.project.NihilFeature
 import cz.nihil_engine.nihil_utils_plugin.project.NihilProjectConfigService
 
 /**
- * Workspace-level memory of the last run configuration used with each (variant, target) pair, i.e. each profile,
- * and with each build target as the fallback for a pair not used yet.
- * Stored in the project's PropertiesComponent (workspace.xml).
+ * Workspace-level memory of the last run configuration used with each CMake profile, and with each build target (the
+ * `target` axis) as the fallback for a profile not used yet. Stored in the project's PropertiesComponent (workspace.xml).
  */
 @Service(Service.Level.PROJECT)
 class LastRunConfigPerTarget(private val project: Project) {
@@ -25,16 +24,15 @@ class LastRunConfigPerTarget(private val project: Project) {
     @Volatile
     private var suspended = false
 
-    /** Last run configuration used with [entry]'s profile. */
-    fun forProfile(entry: GridEntry): RunnerAndConfigurationSettings? = find(profileKey(entry.profileName))
+    fun forProfile(profileName: String): RunnerAndConfigurationSettings? = find(profileKey(profileName))
 
     /** Last run configuration used with any profile of [entry]'s target. */
-    fun forTarget(entry: GridEntry): RunnerAndConfigurationSettings? = find(targetKey(entry.target))
+    fun forTarget(entry: GridEntry): RunnerAndConfigurationSettings? = entry[TARGET_AXIS]?.let { find(targetKey(it)) }
 
-    fun record(entry: GridEntry, settings: RunnerAndConfigurationSettings) {
+    fun record(profileName: String, entry: GridEntry?, settings: RunnerAndConfigurationSettings) {
         val props = PropertiesComponent.getInstance(project)
-        props.setValue(profileKey(entry.profileName), settings.uniqueID)
-        props.setValue(targetKey(entry.target), settings.uniqueID)
+        props.setValue(profileKey(profileName), settings.uniqueID)
+        entry?.get(TARGET_AXIS)?.let { props.setValue(targetKey(it), settings.uniqueID) }
     }
 
     private fun find(key: String): RunnerAndConfigurationSettings? {
@@ -60,8 +58,9 @@ class LastRunConfigPerTarget(private val project: Project) {
         // RunManager fires the selection before ExecutionTargetManager moves to a profile the new
         // configuration supports; recording then would file it under the old target.
         if (etm.getTargetsFor(settings.configuration).none { it.id == active.id }) return
-        val entry = BuildTargetService.getInstance(project).current().entry ?: return
-        record(entry, settings)
+        val state = BuildSelectorService.getInstance(project).current()
+        val profileName = state.profileName ?: return
+        record(profileName, state.entry, settings)
     }
 
     // The target key predates per-profile memory; keeping it keeps what users already have recorded.
@@ -70,12 +69,17 @@ class LastRunConfigPerTarget(private val project: Project) {
     private fun profileKey(profileName: String) = "nihil.buildTargets.lastRunConfig.profile.$profileName"
 
     companion object {
+        const val TARGET_AXIS = "target"
+
         fun getInstance(project: Project): LastRunConfigPerTarget =
             project.getService(LastRunConfigPerTarget::class.java)
     }
 }
 
-/** Keeps [LastRunConfigPerTarget] current and refreshes the combos when CLion changes the profile or configuration. */
+/**
+ * Keeps [LastRunConfigPerTarget] and the platform current, and refreshes the combos, when CLion changes the profile or
+ * configuration.
+ */
 class BuildTargetSelectionListener(private val project: Project) : RunManagerListener, ExecutionTargetListener {
 
     override fun runConfigurationSelected(settings: RunnerAndConfigurationSettings?) = changed()
@@ -85,6 +89,9 @@ class BuildTargetSelectionListener(private val project: Project) : RunManagerLis
     private fun changed() {
         if (project.isDisposed) return
         LastRunConfigPerTarget.getInstance(project).recordCurrent()
+        if (NihilProjectConfigService.isEnabled(project, NihilFeature.BUILD_TARGET_SELECTOR)) {
+            BuildSelectorService.getInstance(project).syncPlatform()
+        }
         ActivityTracker.getInstance().inc()
     }
 }

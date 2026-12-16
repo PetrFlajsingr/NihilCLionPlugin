@@ -16,21 +16,32 @@ class ChangeRulesTest {
             "\n[scopes.paths.scripts]\npaths = [\"game/data/scripts/**\"]\n"
     )
 
-    /** The engine's shape: RHI with a backend nested in it, and two libraries declared in one directory. */
+    /**
+     * The engine's shape: RHI with backend plugins nested in it, two libraries declared in one directory, a tool, and
+     * test plugins under src/tests.
+     */
     private fun tree(): File {
         val root = tmp.root
         library(root, "src/render/RHI", "RHI", "RHI.Loader")
-        library(root, "src/render/RHI/Backends/Vulkan", "RHI.Vulkan")
-        library(root, "src/render/RHI/Backends/D3D12", "RHI.D3D12")
+        write(root, "src/render/RHI/Backends/Vulkan/CMakeLists.txt",
+            "nihil_plugin(\n    NAME RHI.Vulkan\n    PLATFORMS windows)\nnihil_plugin_module(PLUGIN RHI.Vulkan NAME RHI.Vulkan.Module TYPE Runtime)")
+        library(root, "src/render/RHI/Backends/D3D12", "RHI.D3D12", call = "nihil_plugin")
+        library(root, "src/tools/NihilMeshletConverter", "MeshletConverter", call = "nihil_tool_executable")
         library(root, "src/foundation/Common", "Common")
         library(root, "build/_deps/x", "NotOurs")
+        // Test plugins belong to their test executable, and Test.${NAME} is generated, not a name
+        write(root, "src/tests/NihilPlugins/CMakeLists.txt",
+            "nihil_plugin(NAME Test.Api)\nforeach (NAME A B)\n    nihil_plugin(NAME Test.\${NAME})\nendforeach ()")
         File(root, "src/tests/NihilRDG").mkdirs()
         return root
     }
 
-    private fun library(root: File, dir: String, vararg names: String) {
-        File(root, "$dir/CMakeLists.txt").apply { parentFile.mkdirs() }
-            .writeText(names.joinToString("\n") { "nihil_library(\n    NAME\n    $it\n    SOURCES a.cpp\n)" })
+    private fun write(root: File, path: String, text: String) {
+        File(root, path).apply { parentFile.mkdirs() }.writeText(text)
+    }
+
+    private fun library(root: File, dir: String, vararg names: String, call: String = "nihil_library") {
+        write(root, "$dir/CMakeLists.txt", names.joinToString("\n") { "$call(\n    NAME\n    $it\n    SOURCES a.cpp\n)" })
     }
 
     private fun check(message: String, vararg paths: String): List<String> {
@@ -43,10 +54,42 @@ class ChangeRulesTest {
         val locator = LibraryLocator(tree())
         assertEquals(setOf("RHI.Vulkan"), locator.librariesOf("src/render/RHI/Backends/Vulkan/Private/Device.cpp"))
         assertEquals(setOf("RHI", "RHI.Loader"), locator.librariesOf("src/render/RHI/Public/NihilRHI/Rhi.ixx"))
+        assertEquals(setOf("MeshletConverter"), locator.librariesOf("src/tools/NihilMeshletConverter/MeshletConverter.ixx"))
         assertEquals(setOf("RDG"), locator.librariesOf("src/tests/NihilRDG/GraphBuilding.cpp"))
+        assertEquals(setOf("Plugins"), locator.librariesOf("src/tests/NihilPlugins/Api.cpp"))
         assertEquals(emptySet<String>(), locator.librariesOf("src/tests/LoggerStartup.cpp"))
         assertEquals(emptySet<String>(), locator.librariesOf("README.md"))
-        assertEquals(setOf("Common", "RHI", "RHI.Loader", "RHI.Vulkan", "RHI.D3D12"), LibraryLocator.allLibraries(tmp.root))
+        assertEquals(setOf("Common", "RHI", "RHI.Loader", "RHI.Vulkan", "RHI.D3D12", "MeshletConverter"), LibraryLocator.allLibraries(tmp.root))
+        assertEquals(emptyList<String>(), LibraryLocator.targetNamesIn("nihil_plugin(NAME Test.\${NAME})").toList())
+    }
+
+    @Test
+    fun `a platform root holds the platform layer of libraries declared elsewhere`() {
+        val root = tree()
+        write(root, "src/platforms/Windows/Platform.cmake", "nihil_define_platform(Windows)")
+        write(root, "src/platforms/SDL/Backend.cmake", "nihil_define_platform_backend(SDL)")
+        val locator = LibraryLocator(root)
+        assertEquals(setOf("HAL"), locator.librariesOf("src/platforms/Windows/HAL/File.cpp"))
+        assertEquals(setOf("HAL"), locator.librariesOf("src/platforms/Windows/Tests/NihilHAL/CrashPath.cpp"))
+        assertEquals(setOf("Platform"), locator.librariesOf("src/platforms/SDL/Platform/Window.cpp"))
+        assertEquals(emptySet<String>(), locator.librariesOf("src/platforms/Windows/Platform.cmake"))
+        assertEquals(emptySet<String>(), locator.librariesOf("src/elsewhere/HAL/File.cpp"))
+    }
+
+    @Test
+    fun `owners enclosing a plugin come after it`() {
+        val locator = LibraryLocator(tree())
+        val owners = locator.ownersOf("src/render/RHI/Backends/Vulkan/Private/Device.cpp")
+        assertEquals(listOf(setOf("RHI.Vulkan"), setOf("RHI", "RHI.Loader")), owners.map { it.libraries })
+        assertEquals(File(tmp.root, "src/render/RHI"), owners[1].dir)
+        assertEquals(listOf(setOf("RDG")), locator.ownersOf("src/tests/NihilRDG/GraphBuilding.cpp").map { it.libraries })
+    }
+
+    @Test
+    fun `a tool is a scope`() {
+        val message = "fix(meshletconverter): keep lods\n\nTested: none trivial\nCommit-Schema: 1"
+        assertEquals(emptyList<String>(), check(message, "src/tools/NihilMeshletConverter/MeshletConverter.ixx", "src/tests/NihilMeshletConverter/Lods.cpp"))
+        assertEquals(emptyList<String>(), MessageRules.check(message, schema, LibraryLocator.allLibraries(tree()).map { it.lowercase() }.toSet()).map { it.code })
     }
 
     @Test

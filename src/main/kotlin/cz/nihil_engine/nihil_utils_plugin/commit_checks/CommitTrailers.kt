@@ -60,10 +60,14 @@ object CommitTrailers {
         return lines.joinToString("\n")
     }
 
+    /** Adds [lines] at the end of the trailers, but before a closing `YouTrack:` line, which has to stay last. */
     private fun append(body: String, lines: List<String>): String {
         if (body.isEmpty()) return lines.joinToString("\n")
         val lastParagraph = body.substringAfterLast("\n\n", body)
         val joinsTrailers = lastParagraph != body && lastParagraph.lines().all { TRAILER.matches(it) }
+        if (joinsTrailers && body.lines().last().startsWith("${CommitMessage.YOUTRACK}: ")) {
+            return body.substringBeforeLast('\n') + "\n" + lines.joinToString("\n") + "\n" + body.substringAfterLast('\n')
+        }
         val separator = if (joinsTrailers) "\n" else "\n\n"
         return body + separator + lines.joinToString("\n")
     }

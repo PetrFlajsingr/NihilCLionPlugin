@@ -21,7 +21,8 @@ import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.messages.Topic
 import com.intellij.util.xmlb.annotations.XCollection
-import cz.nihil_engine.nihil_utils_plugin.build_targets.BuildTargetService
+import cz.nihil_engine.nihil_utils_plugin.build_targets.BuildSelectorService
+import cz.nihil_engine.nihil_utils_plugin.build_targets.LastRunConfigPerTarget
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -140,7 +141,7 @@ class IgnoreListService(private val project: Project) : PersistentStateComponent
     fun listsIgnoring(id: Long): List<IgnoreList> = lists.filter { id in it.ids }
 
     /** The active CMake profile's build target, or null when the profile isn't one of the Nihil targets. */
-    fun activeTarget(): String? = BuildTargetService.getInstance(project).current().entry?.target
+    fun activeTarget(): String? = BuildSelectorService.getInstance(project).current().entry?.get(LastRunConfigPerTarget.TARGET_AXIS)
 
     /** The lists that apply to the active build target. */
     fun activeLists(): List<IgnoreList> = activeTarget().let { target -> lists.filter { it.appliesTo(target) } }

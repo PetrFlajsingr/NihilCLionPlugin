@@ -4,8 +4,8 @@ package cz.nihil_engine.nihil_utils_plugin.commit_schema
  * A commit message as the composer edits it: the subject's parts, the body, and the trailers people write, by kind.
  * [parse] and [render] round-trip, so the user can switch between the composer and the plain text box at any time.
  *
- * Rendering puts the trailers in the doc's order (human trailers, then `Commit-Schema`, then the check lines), so a
- * message whose human trailers were in another order comes back reordered; nothing else changes.
+ * Rendering puts the trailers in the doc's order (human trailers, then `Commit-Schema`, then the check lines, then
+ * `YouTrack:`), so a message whose human trailers were in another order comes back reordered; nothing else changes.
  */
 data class ComposedMessage(
     /** Empty when the subject doesn't read `type(scope): text`; [subject] then holds the whole line. */
@@ -19,6 +19,8 @@ data class ComposedMessage(
     val extra: List<ExtraTrailer> = emptyList(),
     /** Lines the commit checks write (`Tested: unit … result=`, `Assert-IDs-*`, `Checks-Tree`), kept verbatim. */
     val checkLines: List<String> = emptyList(),
+    /** The `YouTrack:` command, written last; a value that doesn't parse stays in [extra]. */
+    val youtrack: YouTrackLine = YouTrackLine(),
 ) {
     data class AlsoLine(val type: String = "", val scopes: List<String> = emptyList(), val text: String = "") {
         val isBlank get() = type.isBlank() && scopes.isEmpty() && text.isBlank()
@@ -31,6 +33,17 @@ data class ComposedMessage(
 
     data class ExtraTrailer(val key: String = "", val value: String = "") {
         val isBlank get() = key.isBlank() && value.isBlank()
+    }
+
+    /** `YouTrack: #NE-1 Verified`: issue ids without `#`, and the command YouTrack applies to them (empty only links). */
+    data class YouTrackLine(val issues: List<String> = emptyList(), val command: String = "") {
+        val isBlank get() = issues.isEmpty()
+
+        fun value(): String {
+            val ids = issues.map { "#$it" }
+            val target = ids.singleOrNull() ?: ids.joinToString(", ", "(", ")")
+            return if (command.isBlank()) target else "$target ${command.trim()}"
+        }
     }
 
     /** Scopes the message declares: the subject's and every `Also:` line's. */
@@ -53,6 +66,7 @@ data class ComposedMessage(
             for (trailer in extra.filterNot { it.isBlank }) add("${trailer.key.trim()}: ${trailer.value.trim()}")
             add("${CommitMessage.SCHEMA}: $schemaVersion")
             addAll(checkLines)
+            if (!youtrack.isBlank) add("${CommitMessage.YOUTRACK}: ${youtrack.value()}")
         }
         return buildString {
             append(subjectLine())
@@ -71,10 +85,16 @@ data class ComposedMessage(
             val tested = mutableListOf<TestedLine>()
             val extra = mutableListOf<ExtraTrailer>()
             val checkLines = mutableListOf<String>()
+            var youtrack = YouTrackLine()
             for (trailer in message.trailers) {
                 when {
                     trailer.key == CommitMessage.SCHEMA -> {} // written again by render
                     trailer.isMachine -> checkLines += "${trailer.key}: ${trailer.value}"
+                    trailer.key == CommitMessage.YOUTRACK && youtrack.isBlank -> {
+                        val parts = MessageRules.youTrackParts(trailer.value)
+                        if (parts != null) youtrack = YouTrackLine(parts.issues, parts.command)
+                        else extra += ExtraTrailer(trailer.key, trailer.value)
+                    }
                     trailer.key == CommitMessage.TESTED -> {
                         val parts = MessageRules.testedParts(trailer.value)
                         if (parts != null) tested += TestedLine(parts.kind, parts.backends, parts.text)
@@ -102,6 +122,7 @@ data class ComposedMessage(
                 tested = tested,
                 extra = extra,
                 checkLines = checkLines,
+                youtrack = youtrack,
             )
         }
     }

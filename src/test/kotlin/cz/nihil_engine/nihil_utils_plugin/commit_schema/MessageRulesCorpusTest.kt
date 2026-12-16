@@ -34,6 +34,14 @@ class MessageRulesCorpusTest {
     }
 
     @Test
+    fun `a YouTrack command outside its trailer points at the issue id`() {
+        val text = "fix(rdg): keep barriers #NE-138 Fixed\n\nTested: build-only\nCommit-Schema: 1"
+        val problem = MessageRules.check(text, schema, emptySet()).single()
+        assertEquals("youtrack-command", problem.code)
+        assertEquals("#NE-138", text.substring(problem.range))
+    }
+
+    @Test
     fun `spaces between scopes name the fix`() {
         val text = "fix(rdg, rhi): keep barriers\n\nTested: build-only\nCommit-Schema: 1"
         val problem = MessageRules.check(text, schema, emptySet()).single()

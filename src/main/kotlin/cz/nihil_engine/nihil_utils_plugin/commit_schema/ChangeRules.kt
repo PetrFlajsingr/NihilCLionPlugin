@@ -1,7 +1,6 @@
 package cz.nihil_engine.nihil_utils_plugin.commit_schema
 
 import cz.nihil_engine.nihil_utils_plugin.root_exclusion.RootExclusionPlan
-import cz.nihil_engine.nihil_utils_plugin.scaffold.EngineTree
 import java.io.File
 
 /**
@@ -78,47 +77,110 @@ object ChangeRules {
 }
 
 /**
- * Which `nihil_library` owns a path: the nearest directory up from it whose CMakeLists.txt declares one (several when
- * a CMakeLists.txt declares several), or the library that `src/tests/Nihil<Name>` tests. Unlike the test selection it
- * isn't limited to `src/`, since a game keeps its code elsewhere (`game/`).
+ * Which library, plugin, tool or app owns a path: the library that `src/tests/Nihil<Name>` tests, else the nearest
+ * directory up from it whose CMakeLists.txt declares one (several when a CMakeLists.txt declares several), or the
+ * platform-layer library a platform root's directory belongs to. It isn't limited to `src/`, since a game keeps its
+ * code elsewhere (`game/`).
  */
 class LibraryLocator(private val root: File) {
 
+    /** [libraries] declared in [dir], or found by the tree's layout (a test or platform-layer directory) when [dir] is null. */
+    data class Owner(val libraries: Set<String>, val dir: File?)
+
     private val declaredIn = HashMap<File, List<String>>()
+    private val platformRoots = HashMap<File, Boolean>()
 
-    fun librariesOf(path: String): Set<String> {
-        val testDir = path.removePrefix("src/tests/").takeIf { it != path }?.substringBefore('/', "")
-        if (testDir != null && testDir.startsWith("Nihil") && testDir.length > "Nihil".length) return setOf(testDir.removePrefix("Nihil"))
+    fun librariesOf(path: String): Set<String> = ownersOf(path).firstOrNull()?.libraries.orEmpty()
 
-        var dir = File(root, path).parentFile
+    /**
+     * Every owner of a path, nearest first. The ones after the first enclose it: a plugin with no tests of its own is
+     * tested by the next one (MatSys.Slang by MatSys).
+     */
+    fun ownersOf(path: String): List<Owner> {
+        testedLibrary(path.removePrefix("$TESTS_DIR/").takeIf { it != path })?.let { return listOf(Owner(setOf(it), null)) }
+
+        val file = File(root, path)
+        val owners = mutableListOf<Owner>()
+        var dir = file.parentFile
         val top = root.canonicalFile
         while (dir != null) {
             val names = declaredIn.getOrPut(dir) { librariesDeclaredIn(dir) }
-            if (names.isNotEmpty()) return names.toSet()
+            if (names.isNotEmpty()) owners += Owner(names.toSet(), dir)
+            if (platformRoots.getOrPut(dir) { isPlatformRoot(dir) }) {
+                platformLayerLibrary(file.relativeTo(dir).invariantSeparatorsPath)?.let { owners += Owner(setOf(it), null) }
+            }
             if (dir.canonicalFile == top) break
             dir = dir.parentFile
         }
-        return emptySet()
+        return owners
     }
 
     companion object {
+        private const val TESTS_DIR = "src/tests"
+        private const val PLATFORMS_DIR = "src/platforms"
+
+        /** What a platform root (`src/platforms/<Name>`, or an extension root) may hold besides `Tests/Nihil<Lib>`: one directory per library. */
+        private val PLATFORM_LAYER = setOf("HAL", "PlatformCore", "Platform")
+
+        /** `Nihil<Name>/...` under a tests directory: the library it tests. */
+        private fun testedLibrary(pathInTests: String?): String? {
+            val testDir = pathInTests?.substringBefore('/', "") ?: return null
+            return testDir.removePrefix("Nihil").takeIf { testDir.startsWith("Nihil") && it.isNotEmpty() }
+        }
+
+        /** A platform root is what CMake reads as one: a directory with its `Platform.cmake`, or a backend root's `Backend.cmake`. */
+        private fun isPlatformRoot(dir: File) = File(dir, "Platform.cmake").isFile || File(dir, "Backend.cmake").isFile
+
+        private fun platformLayerLibrary(pathInRoot: String): String? {
+            val first = pathInRoot.substringBefore('/', "")
+            if (first == "Tests") return testedLibrary(pathInRoot.removePrefix("Tests/"))
+            return first.takeIf { it in PLATFORM_LAYER }
+        }
+
+        /** [library]'s directories in the repo's platform roots (`src/platforms/<Name>`): its platform layer and its platform tests. */
+        fun platformDirsOf(root: File, library: String): List<File> =
+            File(root, PLATFORMS_DIR).listFiles { f -> f.isDirectory && isPlatformRoot(f) }.orEmpty().sortedBy { it.name }
+                .flatMap { platform ->
+                    listOfNotNull(
+                        File(platform, library).takeIf { library in PLATFORM_LAYER && it.isDirectory },
+                        File(platform, "Tests/Nihil$library").takeIf { it.isDirectory },
+                    )
+                }
         private val SKIPPED = Regex("""^(\..*|third_party|node_modules|build.*|cmake-build.*|out|vcpkg.*)$""")
 
-        /** Every library the repo declares, outside the engine submodule of a game and outside build trees. */
-        fun allLibraries(root: File): Set<String> =
-            root.walkTopDown()
+        /**
+         * Every target kind that owns its directory: a plugin (RHI.Vulkan) or a tool (MeshletConverter) is a scope as
+         * much as a library is. `nihil_plugin_module` isn't one: it names a module inside the plugin declared next to it.
+         */
+        private val TARGET_CALL = Regex("""nihil_(?:library|interface_library|plugin|tool_executable|executable|application)\s*\(([^)]*)\)""")
+
+        /** The name must end at whitespace or the closing parenthesis: `Test.${NAME}` is generated, not a name. */
+        private val NAME_ARG = Regex("""\bNAME\s+([\w.]+)(?=\s|$)""")
+
+        /**
+         * Every library the repo declares, outside the engine submodule of a game, build trees and `src/tests`: a target
+         * declared there (a test plugin) is part of its test executable, and the test directory names the library it tests.
+         */
+        fun allLibraries(root: File): Set<String> {
+            val tests = File(root, TESTS_DIR)
+            return root.walkTopDown()
                 .onEnter { dir ->
-                    dir == root || !(SKIPPED.matches(dir.name) || (dir.parentFile == root && dir.name == RootExclusionPlan.ENGINE_SUBDIR))
+                    dir == root || !(SKIPPED.matches(dir.name) || (dir.parentFile == root && dir.name == RootExclusionPlan.ENGINE_SUBDIR) || dir == tests)
                 }
                 .filter { it.isFile && it.name == "CMakeLists.txt" }
                 .flatMap { librariesDeclaredIn(it.parentFile) }
                 .toSet()
+        }
+
+        /** Names of every target a CMakeLists.txt declares with one of the [TARGET_CALL] kinds. */
+        internal fun targetNamesIn(cmake: String): Sequence<String> =
+            TARGET_CALL.findAll(cmake).mapNotNull { NAME_ARG.find(it.groupValues[1])?.groupValues?.get(1) }
 
         private fun librariesDeclaredIn(dir: File): List<String> {
             val cmake = File(dir, "CMakeLists.txt")
             if (!cmake.isFile) return emptyList()
             return try {
-                EngineTree.libraryNamesIn(cmake.readText()).toList()
+                targetNamesIn(cmake.readText()).toList()
             } catch (_: Exception) {
                 emptyList()
             }
